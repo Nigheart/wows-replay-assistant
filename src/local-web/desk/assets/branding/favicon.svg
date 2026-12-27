@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none">
+  <!--
+    WBR favicon：深蓝底承载同一品牌标志，保证在浅色与深色浏览器标签栏都可读。
+    图形与 wbr-mark-compact.svg 同源（缩放 0.88 居中）。
+  -->
+  <rect width="32" height="32" rx="6" fill="#0D1C24" />
+  <g transform="translate(1.92 1.92) scale(0.88)">
+    <path d="M19.55 4.55 L15.98 3.1 L6.6 7.15 L6.6 21.9 L15.98 27.6 L25.35 21.9 L25.35 15.0" fill="none" stroke="#EDEAE0" stroke-width="2.3" stroke-linejoin="miter" stroke-linecap="butt" />
+    <g fill="#EDEAE0">
+      <path d="M12.9 6.7 H19.06 L18.1 9.7 H17.5 V22.9 H14.46 V9.7 H13.86 Z" />
+      <path d="M10.7 10.3 H21.26 V12.5 H10.7 Z" />
+      <path d="M8.9 14.4 L10.6 15.4 L11.7 16.4 L11.7 18.9 L15.98 20.9 L20.26 18.9 L20.26 16.4 L21.36 15.4 L23.06 14.4 L23.06 20.5 L15.98 24.6 L8.9 20.5 Z" />
+    </g>
+    <path d="M19.8 3.9 L26.2 6.2 L26.2 11.0 L27.45 11.0 L25.56 13.9 L23.68 11.0 L23.9 11.0 L23.9 7.2 L19.8 5.5 Z" fill="#C7A365" stroke="none" />
+  </g>
+</svg>

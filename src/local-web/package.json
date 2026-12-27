@@ -1,0 +1,1 @@
+{"name":"wbr-local-web","version":"0.1.0","private":true,"type":"module","scripts":{"build":"vue-tsc --noEmit && vite build && node desk-build.mjs"},"dependencies":{"lucide-vue-next":"^0.468.0","pako":"^2.1.0","vue":"3.5.22"},"devDependencies":{"@vitejs/plugin-vue":"6.0.1","typescript":"5.9.3","vite":"7.3.7","vue-tsc":"3.1.1"}}

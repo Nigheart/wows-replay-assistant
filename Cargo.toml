@@ -1,0 +1,39 @@
+[workspace]
+resolver = "3"
+members = ["src/local-app","src/wbr-core","src/replay-lite"]
+exclude = ["third_party", "third_party/wows-toolkit"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.97.1"
+
+[workspace.dependencies]
+# 回放解析：需要 vfs 以从游戏安装目录读取 GameParams 与实体定义
+wows_replays = { path = "third_party/wows-toolkit/crates/wows-replays", default-features = false, features = ["parsing", "vfs", "arc"] }
+# 游戏数据解包
+wowsunpack = { path = "third_party/wows-toolkit/crates/wowsunpack", default-features = false, features = ["parsing", "vfs", "vfs-mmap", "arc"] }
+# 对局世界重建（位置时间轴与事件采集）；vfs 透传给 wows_replays
+wows-battle-world = { path = "third_party/wows-toolkit/crates/wows-battle-world", default-features = false, features = ["vfs"] }
+# 战报归一化与时间轴；battle-report 是 NormalizedBattleReport 的门控 feature
+wows-replay-insights = { path = "third_party/wows-toolkit/crates/wows-replay-insights", default-features = false, features = ["arc", "build", "battle-report"] }
+wows-data-mgr = { path = "third_party/wows-toolkit/crates/wows-data-mgr", default-features = false }
+# 仅复用坐标投影纯函数，不启用 rendering（避免拉入视频编码器依赖）
+wows_minimap_renderer = { path = "third_party/wows-toolkit/crates/minimap-renderer", default-features = false }
+
+# 本项目通用依赖
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# gettext：读取游戏 .mo 翻译目录（中文船名/勋带名）
+gettext = "0.4"
+# roxmltree：自行解析 space.settings 取得地图尺寸（上游该逻辑在 rendering feature 门控下）
+roxmltree = "0.21"
+
+
+
+[profile.release]
+strip = true

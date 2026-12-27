@@ -1,0 +1,70 @@
+[
+  {
+    "species": "Dive",
+    "ammo": "HE",
+    "categories": ["consumable", "controllable"],
+    "filename": "icon_default_plane_bomb_he.png",
+    "source_path": "/gui/service_kit/plane_types/icon_default_plane_bomb_he.png",
+    "mapping_basis": "species_ammo"
+  },
+  {
+    "species": "Dive",
+    "ammo": "AP",
+    "categories": ["consumable", "controllable"],
+    "filename": "icon_default_plane_bomb_ap.png",
+    "source_path": "/gui/service_kit/plane_types/icon_default_plane_bomb_ap.png",
+    "mapping_basis": "species_ammo"
+  },
+  {
+    "species": "Skip",
+    "ammo": "HE",
+    "categories": ["controllable"],
+    "filename": "icon_default_plane_skip_bomb_he.png",
+    "source_path": "/gui/service_kit/plane_types/icon_default_plane_skip_bomb_he.png",
+    "mapping_basis": "species_ammo"
+  },
+  {
+    "species": "Skip",
+    "ammo": "AP",
+    "categories": ["controllable"],
+    "filename": "icon_default_plane_skip_bomb_ap.png",
+    "source_path": "/gui/service_kit/plane_types/icon_default_plane_skip_bomb_ap.png",
+    "mapping_basis": "species_ammo"
+  },
+  {
+    "species": "Bomber",
+    "ammo": "torpedo",
+    "categories": ["controllable"],
+    "filename": "icon_default_plane_torpedo.png",
+    "source_path": "/gui/service_kit/plane_types/icon_default_plane_torpedo.png",
+    "mapping_basis": "species_ammo"
+  },
+  {
+    "species": "Bomber",
+    "ammo": "torpedo_deepwater",
+    "categories": ["controllable"],
+    "filename": "icon_default_plane_torpedo_deepwater.png",
+    "source_path": "/gui/service_kit/plane_types/icon_default_plane_torpedo_deepwater.png",
+    "mapping_basis": "species_ammo"
+  },
+  {
+    "species": "Fighter",
+    "categories": ["consumable", "controllable"],
+    "filename": "icon_default_plane_fighter.png",
+    "source_path": "/gui/service_kit/plane_types/icon_default_plane_fighter.png",
+    "mapping_basis": "species_fallback"
+  },
+  {
+    "species": "Scout",
+    "categories": ["consumable"],
+    "filename": "icon_default_plane_scout.png",
+    "source_path": "/gui/service_kit/plane_types/icon_default_plane_scout.png",
+    "mapping_basis": "species_fallback"
+  },
+  {
+    "categories": ["airsupport"],
+    "filename": "icon_default_asup.png",
+    "source_path": "/gui/service_kit/plane_types/icon_default_asup.png",
+    "mapping_basis": "project_category_fallback"
+  }
+]

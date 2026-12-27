@@ -1,0 +1,1287 @@
+/*
+ * D31／D32／TP21：首页（`.gate-theme`）与战报库（`.library-theme`）的独立主题。
+ *
+ * 纪律：
+ * - 只在两个作用域容器内定义颜色与排版，不覆盖 body、全局按钮与全站文本变量，
+ *   因此播放台（`.app-shell--desk`）与管理台（`.app-shell--admin`）保持原样；
+ * - 容器内同时设置复用组件（额度摘要、本地打开、错误提示）读取的
+ *   `--muted` / `--subtle` / `--gold` / `--gold-bright` / `--line-dark`，
+ *   让这些组件自动跟随主题而不改组件自身；
+ * - 本文件在 `style.css` 之后加载，同特异性规则以本文件为准。
+ */
+
+.gate-theme,
+.library-theme {
+  --theme-bg: #0d1c24;
+  --theme-panel: #152a33;
+  --theme-text: #e9ece5;
+  --theme-muted: #a8b8b2;
+  --theme-subtle: #8ca19e;
+  --theme-gold: #c7a365;
+  --theme-gold-strong: #e0be84;
+  --theme-line: #22404c;
+  --theme-line-strong: #35525f;
+  --theme-input: #101f28;
+  --theme-serif: "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+  --muted: #a8b8b2;
+  --subtle: #8ca19e;
+  --gold: #c7a365;
+  --gold-bright: #e0be84;
+  --line-dark: #2c4a56;
+  color: var(--theme-text);
+}
+
+/* ── 复用控件的主题内配色（不改全局规则） ─────────────────────────────── */
+
+.gate-theme .button--quiet,
+.library-theme .button--quiet {
+  border-color: var(--theme-line-strong);
+  color: var(--theme-text);
+}
+
+.gate-theme .button--quiet:hover:not(:disabled),
+.library-theme .button--quiet:hover:not(:disabled) {
+  border-color: var(--theme-gold);
+  background: #1b3440;
+}
+
+.gate-theme .button--outline,
+.library-theme .button--outline {
+  border-color: var(--theme-line-strong);
+  color: var(--theme-text);
+}
+
+.gate-theme .button--outline:hover:not(:disabled),
+.library-theme .button--outline:hover:not(:disabled) {
+  border-color: var(--theme-gold);
+  background: #1b3440;
+}
+
+.gate-theme .button--gold,
+.library-theme .button--gold {
+  background: var(--theme-gold-strong);
+  color: #0d1c24;
+}
+
+.library-theme .text-button,
+.gate-theme .text-button {
+  color: var(--theme-subtle);
+}
+
+.library-theme .text-button:hover,
+.gate-theme .text-button:hover {
+  color: var(--theme-text);
+}
+
+.library-theme .text-button--light {
+  color: var(--theme-muted);
+}
+
+.library-theme .icon-button {
+  border-color: var(--theme-line-strong);
+  border-radius: 4px;
+  color: var(--theme-muted);
+}
+
+.library-theme .icon-button:hover:not(:disabled) {
+  border-color: var(--theme-gold);
+  color: var(--theme-gold);
+}
+
+.library-theme .icon-button--danger {
+  border-color: transparent;
+  color: #90a5a0;
+}
+
+.library-theme .icon-button--danger:hover:not(:disabled) {
+  border-color: #8a594b;
+  background: #2a1a17;
+  color: #e69a85;
+}
+
+/* ── 主题内排版阈值（D31／D32 TP21 R1） ──────────────────────────────────
+ * 主要正文／表单／按钮 ≥14px，元信息 ≥12px，主要可操作触控 ≥44px。
+ * 只作用于 gate／library；播放台与管理台全局字号不动。
+ */
+
+.gate-theme .button,
+.library-theme .button {
+  font-size: 14px;
+}
+
+.gate-theme .button--small,
+.library-theme .button--small {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.gate-theme .text-button,
+.library-theme .text-button {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+/* 库页主按钮：`.button--primary` 原为青绿，这里在库页作用域改铜金底＋深蓝文字。 */
+.library-theme .button--primary {
+  border-color: var(--theme-gold);
+  background: var(--theme-gold);
+  color: #0d1c24;
+}
+
+.library-theme .button--primary:hover:not(:disabled) {
+  border-color: var(--theme-gold-strong);
+  background: var(--theme-gold-strong);
+}
+
+.library-theme .button--primary:focus-visible {
+  outline: 2px solid var(--theme-gold-strong);
+  outline-offset: 3px;
+}
+
+/* ── 首页 ───────────────────────────────────────────────────────────── */
+
+.app-shell.gate-theme {
+  display: flex;
+  flex-direction: column;
+  max-width: 1456px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 0 48px;
+  position: relative;
+  isolation: isolate;
+  background: var(--theme-bg);
+  color: var(--theme-text);
+}
+
+/*
+ * D34：独立海图背景。
+ *
+ * 图片层与深色罩分成两层：图片用独立海图（webp 由同目录源图编码，不重绘、
+ * 不烘焙 HTML 文字），遮罩保证左列主标题／正文对比，同时保留海图可见度。
+ * 只作装饰底图，`aria-hidden` 由模板保证，读屏与键盘不感知。
+ */
+.gate-theme__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/*
+ * D34 R2：按用户反馈提高海图可见度（R1 版桌面左列复合遮罩约 94%、移动端叠加
+ * 90% 黑罩，岛屿与航线几乎看不见）。
+ *
+ * 仍在 Codex 给定的方向内：桌面图片 opacity .9—1、左列约 40—55%、中部 20—30%、
+ * 底部约 40%；移动图片约 .85、罩 55—70%。布局、字号与表单不透明底都不动。
+ * 遮罩分两层：横向层保护左列文字对比并向右快速减弱，纵向层只压住页脚附近，
+ * 中部留出未遮挡的带状区域，让岛礁、航点与航线真正可见。
+ */
+.gate-theme__backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: none;
+  background-position: 50% 46%;
+  background-repeat: no-repeat;
+  background-size: cover;
+  opacity: .96;
+}
+
+.gate-theme__backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #08141b85 0%, #08141b61 34%, #08141b40 62%, #08141b21 100%),
+    linear-gradient(180deg, #08141b00 0%, #08141b00 58%, #08141b33 100%);
+}
+
+.gate-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 24px;
+  padding: 28px 0 22px;
+  border-bottom: 1px solid var(--theme-line);
+}
+
+.gate-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.gate-brand__text {
+  display: grid;
+  gap: 4px;
+}
+
+/*
+ * D31／D32 TP21 R1：WBR 是品牌主层级，不再用 13px 小字。
+ * 桌面 30px、字距 ≤.06em；拉丁字母优先本地西文 serif，回退主题宋体栈。
+ */
+.gate-brand__text b {
+  color: var(--theme-text);
+  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, var(--theme-serif);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: .04em;
+}
+
+.gate-brand__text small {
+  color: var(--theme-muted);
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: .08em;
+}
+
+.gate-body {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-areas: "hero card";
+  align-content: center;
+  gap: 34px 56px;
+  padding: 56px 0 44px;
+}
+
+.gate-hero {
+  grid-area: hero;
+  align-self: end;
+  min-width: 0;
+  max-width: 620px;
+}
+
+.gate-hero__title {
+  margin: 0;
+  color: var(--theme-text);
+  font-family: var(--theme-serif);
+  font-size: clamp(32px, 5vw, 56px);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: .05em;
+}
+
+.gate-hero__title span {
+  display: block;
+}
+
+.gate-hero__lead {
+  max-width: 34em;
+  margin: 22px 0 0;
+  color: var(--theme-muted);
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.gate-invite {
+  grid-area: card;
+  align-self: center;
+  justify-self: stretch;
+  width: 100%;
+  max-width: 620px;
+  padding: 32px;
+  border: 1px solid var(--theme-line);
+  border-radius: 4px;
+  background: var(--theme-panel);
+  box-shadow: 0 24px 60px #04121a59;
+}
+
+.gate-invite__title {
+  margin: 0;
+  color: var(--theme-text);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: .05em;
+}
+
+.gate-invite__lead {
+  margin: 10px 0 0;
+  color: var(--theme-muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.gate-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.gate-form__contact {
+  margin: 0 0 4px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--theme-gold);
+  background: var(--theme-input);
+  color: var(--theme-muted);
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.gate-form label {
+  color: var(--theme-muted);
+  font-size: 14px;
+}
+
+.gate-form input {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--theme-line-strong);
+  border-radius: 4px;
+  outline: none;
+  background: var(--theme-input);
+  color: var(--theme-text);
+  font-size: 15px;
+  letter-spacing: .08em;
+}
+
+.gate-form input:focus {
+  border-color: var(--theme-gold);
+}
+
+.gate-form input::placeholder {
+  color: #6d8580;
+  letter-spacing: 0;
+}
+
+.gate-form__hint {
+  margin: 0;
+  color: var(--theme-subtle);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.gate-form__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 0 18px;
+  border: 1px solid var(--theme-gold);
+  border-radius: 4px;
+  background: var(--theme-gold);
+  color: #0d1c24;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  transition: background .16s ease;
+}
+
+.gate-form__submit:hover:not(:disabled) {
+  background: #d8b579;
+}
+
+.gate-local {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--theme-line);
+}
+
+.gate-local .local-open {
+  width: 100%;
+}
+
+.gate-foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding: 18px 0 26px;
+  border-top: 1px solid var(--theme-line);
+}
+
+.gate-foot__note {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0;
+  color: var(--theme-subtle);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* ── D34：保存期与数据包用法提醒（首页／库页共用） ──────────────────────
+ * 用户最新口径：只突出「因网站服务器性能有限……」这一整句，不解释本地打开／
+ * 浏览器／服务器参与等技术细节；不改期限数值、不宣称离线。
+ */
+.save-notice {
+  display: grid;
+  gap: 8px;
+  max-width: 620px;
+  margin-top: 22px;
+  padding: 14px 16px 14px 18px;
+  border: 1px solid var(--theme-line);
+  border-left: 3px solid var(--theme-gold);
+  border-radius: 3px;
+  background: #122831e6;
+  box-shadow: 0 12px 28px #04121a3d;
+}
+
+.save-notice__body {
+  margin: 0;
+  color: var(--theme-text);
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+
+/* 库页：上传区之后整行，与上方上传条、下方列表同宽。 */
+.save-notice--library {
+  max-width: none;
+  margin-top: 20px;
+  padding: 16px 18px;
+}
+
+/* ── 战报库 ─────────────────────────────────────────────────────────── */
+
+.app-shell.app-shell--library.library-theme {
+  display: flex;
+  flex-direction: column;
+  max-width: 1456px;
+  min-height: 100vh;
+  padding: 0 48px 30px;
+  background: var(--theme-bg);
+  color: var(--theme-text);
+}
+
+.library-theme .topbar {
+  min-height: 0;
+  padding: 24px 0 18px;
+  border-bottom: 1px solid var(--theme-line);
+}
+
+.library-theme .brand-lockup {
+  gap: 12px;
+}
+
+/* 全局把品牌文字内层间距设为 1px；30px WBR 与 14px 产品名需要 4px 才不拥挤。 */
+.library-theme .brand-lockup > span:last-child {
+  gap: 4px;
+}
+
+.library-theme .brand-lockup b {
+  color: var(--theme-text);
+  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, var(--theme-serif);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: .04em;
+}
+
+.library-theme .brand-lockup small {
+  color: var(--theme-muted);
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: .06em;
+}
+
+.library-theme .principal-chip {
+  color: var(--theme-muted);
+  font-size: 13px;
+}
+
+.library-theme .topbar .button--quiet {
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+.library-theme .topbar-right {
+  gap: 14px;
+}
+
+.library-theme .jobs-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.library-theme .jobs-entry__badge {
+  padding: 1px 6px;
+  border: 1px solid var(--theme-gold);
+  border-radius: 999px;
+  background: #2a2418;
+  color: var(--theme-gold-strong);
+  font: 600 12px var(--mono), monospace;
+}
+
+.library-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: 34px 0 24px;
+}
+
+.library-head__title {
+  min-width: 0;
+}
+
+.library-title {
+  margin: 0;
+  color: var(--theme-text);
+  font-family: var(--theme-serif);
+  font-size: clamp(30px, 3.6vw, 46px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: .05em;
+}
+
+.library-lead {
+  max-width: 46em;
+  margin: 12px 0 0;
+  color: var(--theme-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.library-head__quota {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 4px;
+}
+
+.library-upload {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 24px;
+  align-items: center;
+  padding: 20px 24px;
+  border: 1px solid var(--theme-line);
+  border-radius: 4px;
+  background: var(--theme-panel);
+}
+
+.library-upload__intro {
+  min-width: 0;
+}
+
+.library-upload__intro h2 {
+  margin: 0;
+  color: var(--theme-text);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+
+.library-upload__intro p {
+  margin: 8px 0 0;
+  color: var(--theme-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.library-upload__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 10px 12px;
+}
+
+.library-upload__actions .button {
+  min-height: 44px;
+}
+
+.library-upload__actions > .local-open {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.library-upload__file {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--theme-subtle);
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.library-upload > .job-progress,
+.library-upload > .import-status,
+.library-upload > .inline-error {
+  grid-column: 1 / -1;
+}
+
+.library-upload__build {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--theme-line);
+  color: var(--theme-subtle);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.library-upload__build-label {
+  color: var(--theme-muted);
+}
+
+.library-upload__versions {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.library-theme .library-upload__build .build-note__flag {
+  color: var(--theme-gold-strong);
+}
+
+.library-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 24px;
+  border: 1px solid var(--theme-line);
+  border-radius: 4px;
+  background: #101f28;
+  overflow: hidden;
+}
+
+.library-list__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--theme-line);
+}
+
+.library-list__head h2 {
+  margin: 0;
+  color: var(--theme-text);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+
+.library-list__count {
+  color: var(--theme-muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.library-list__paused {
+  color: var(--theme-gold-strong);
+  font-size: 12px;
+}
+
+.library-list__state {
+  margin-left: auto;
+  color: var(--theme-subtle);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.library-list__head .icon-button {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+}
+
+.library-theme .replay-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 24px;
+  min-height: 0;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--theme-line);
+}
+
+.library-theme .replay-row:last-child {
+  border-bottom: 0;
+}
+
+.library-theme .replay-row:hover {
+  background: #152a33;
+}
+
+.library-theme .replay-main {
+  min-width: 0;
+}
+
+.library-theme .replay-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.library-theme .replay-title-row h3 {
+  min-width: 0;
+  margin: 0;
+  overflow: visible;
+  color: var(--theme-text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.library-theme .state-pill {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border: 1px solid var(--theme-line-strong);
+  border-radius: 999px;
+  color: var(--theme-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.library-theme .state-pill--ready {
+  border-color: #3f7969;
+  background: #17362f;
+  color: #9adcbb;
+}
+
+.library-theme .state-pill--partial {
+  border-color: #876d3e;
+  background: #332c1d;
+  color: #e6c77e;
+}
+
+.library-theme .state-pill--failed {
+  border-color: #8b5149;
+  background: #382522;
+  color: #f2a48d;
+}
+
+.library-theme .state-pill--running {
+  border-color: #3f7775;
+  background: #183638;
+  color: #96dbd0;
+}
+
+.library-theme .state-pill--queued {
+  border-color: #4a6a72;
+  background: #16292f;
+  color: #aecbc5;
+}
+
+.library-theme .state-pill--cancelled {
+  border-color: #6b6250;
+  background: #262218;
+  color: #d3c6a3;
+}
+
+.library-theme .state-pill--protected {
+  border-color: #5b8168;
+  background: #1b3329;
+  color: #b5ddc1;
+}
+
+.library-theme .state-pill--deleted,
+.library-theme .state-pill--expired {
+  border-color: #5a4a4a;
+  background: #241c1c;
+  color: #c8a8a2;
+}
+
+.library-theme .replay-row .source-chip {
+  border-color: var(--theme-line-strong);
+  border-radius: 999px;
+  color: var(--theme-muted);
+  font-size: 12px;
+}
+
+.library-theme .replay-row .replay-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 7px;
+  color: var(--theme-subtle);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* D34：已完成解析回放的摘要行（本舰／对局时间／结果／造成伤害）。 */
+.library-theme .replay-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 18px;
+  margin: 7px 0 0;
+  color: var(--theme-subtle);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.library-theme .replay-summary__item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.library-theme .replay-summary__label {
+  color: var(--theme-subtle);
+  font-size: 12px;
+}
+
+.library-theme .replay-summary b {
+  color: var(--theme-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.library-theme .replay-summary b.is-unknown {
+  color: var(--theme-subtle);
+  font-weight: 400;
+}
+
+.library-theme .replay-summary b.is-win {
+  color: #9adcbb;
+}
+
+.library-theme .replay-summary b.is-loss {
+  color: #f2a48d;
+}
+
+.library-theme .replay-summary b.is-draw {
+  color: var(--theme-gold-strong);
+}
+
+.library-theme .replay-row .replay-expiry-notice {
+  margin: 6px 0 0;
+  color: var(--theme-gold-strong);
+  font-size: 12px;
+}
+
+.library-theme .replay-row .replay-download {
+  margin: 6px 0 0;
+  color: var(--theme-muted);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.library-theme .replay-row .replay-download-error,
+.library-theme .replay-row .replay-download-error .inline-error {
+  margin: 5px 0 0;
+  font-size: 12px;
+}
+
+.library-theme .replay-row .replay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.library-theme .replay-row .replay-actions .button--small {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+/* D31／D32 TP21 R1：行内主要操作（含删除）触控目标 ≥44px。 */
+.library-theme .replay-row .replay-actions .icon-button {
+  width: 44px;
+  height: 44px;
+}
+
+/* 删除保留低强调，但在深色卡上必须有可辨识描边与足够对比。 */
+.library-theme .replay-delete {
+  border-color: var(--theme-line-strong);
+  color: #d9b3a6;
+}
+
+.library-theme .replay-delete:hover:not(:disabled) {
+  border-color: #b8755f;
+  background: #2a1a17;
+  color: #f0b7a3;
+}
+
+.library-theme .replay-delete svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.library-theme .archive-load-more {
+  align-self: center;
+  margin: 16px 24px 20px;
+}
+
+.library-theme .empty-state h3 {
+  color: var(--theme-text);
+  font-size: 16px;
+}
+
+.library-theme .empty-state p {
+  color: var(--theme-subtle);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+/* 读取失败与真空库是两支，失败态按钮单独成行（LibraryView scoped 定义间距）。 */
+.library-theme .empty-state--failed h3 {
+  color: var(--theme-gold-strong);
+}
+
+.library-theme .inline-error {
+  color: #f0a18a;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* 上传／导入状态与诊断：主状态 14px，时间／阶段等元信息 12px。 */
+.library-theme .job-progress-head {
+  font-size: 12px;
+}
+
+.library-theme .job-progress-head b {
+  font-size: 14px;
+}
+
+.library-theme .progress-caption,
+.library-theme .diagnostic-copy {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.library-theme .import-status__head {
+  font-size: 14px;
+}
+
+.library-theme .import-status__head span,
+.library-theme .import-status__note {
+  font-size: 12px;
+}
+
+.library-theme .library-upload__file {
+  font-size: 12px;
+}
+
+.library-theme .page-footer {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--theme-line);
+  color: var(--theme-subtle);
+  font-size: 12px;
+  letter-spacing: .06em;
+}
+
+/* ── 响应式：≥1100 两列；768—1099 收缩间距；<768 单列且表单靠前 ───────── */
+
+@media (max-width: 1100px) {
+  .app-shell.gate-theme {
+    padding: 0 24px;
+  }
+
+  .gate-body {
+    gap: 28px 32px;
+  }
+
+  .gate-invite {
+    padding: 26px;
+  }
+
+  .app-shell.app-shell--library.library-theme {
+    padding: 0 24px 26px;
+  }
+
+  .library-upload {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .library-upload__actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 768px) {
+  /* D31／D32 TP21 R1：移动保留可读的 20—24px WBR，产品名 13px。 */
+  .gate-brand__text b,
+  .library-theme .brand-lockup b {
+    font-size: 22px;
+  }
+
+  .gate-brand__text small,
+  .library-theme .brand-lockup small {
+    font-size: 13px;
+  }
+
+  .app-shell.gate-theme {
+    padding: 0 16px;
+  }
+
+  /* D34 R2：移动端图片 .85、单层竖向罩 55—70%，不再用 90% 黑罩压平海图。 */
+  .gate-theme__backdrop::before {
+    background-position: 58% 52%;
+    opacity: .85;
+  }
+
+  .gate-theme__backdrop::after {
+    background:
+      linear-gradient(180deg, #08141b9e 0%, #08141b8e 46%, #08141bac 100%);
+  }
+
+  .gate-bar {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 20px 0 16px;
+  }
+
+  .gate-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "hero"
+      "card";
+    align-content: start;
+    gap: 24px;
+    padding: 32px 0 32px;
+  }
+
+  .gate-hero {
+    align-self: start;
+  }
+
+  .gate-hero__lead {
+    margin-top: 16px;
+    font-size: 15px;
+  }
+
+  .save-notice {
+    margin-top: 18px;
+    padding: 12px 14px 12px 16px;
+  }
+
+  .save-notice--library {
+    margin-top: 16px;
+  }
+
+  .gate-invite {
+    justify-self: stretch;
+    max-width: none;
+    padding: 20px;
+  }
+
+  .gate-foot {
+    padding: 16px 0 22px;
+  }
+
+  .app-shell.app-shell--library.library-theme {
+    padding: 0 16px 24px;
+  }
+
+  .library-theme .topbar {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 18px 0 14px;
+  }
+
+  .library-theme .topbar-right {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  /* 移动顶栏按钮提升到 14px／44px 后，显示名仍保留可读宽度并允许省略。 */
+  .library-theme .principal-chip {
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .library-head {
+    padding: 24px 0 18px;
+  }
+
+  .library-head__quota {
+    padding-bottom: 0;
+  }
+
+  .library-upload {
+    padding: 18px;
+  }
+
+  .library-upload__actions {
+    gap: 10px;
+  }
+
+  .library-upload__actions .button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
+  .library-upload__actions > .local-open {
+    flex: 1 1 100%;
+  }
+
+  .library-list__head {
+    padding: 14px 16px;
+  }
+
+  .library-theme .replay-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px 16px;
+  }
+
+  /*
+   * D31／D32 TP21 R1：旧全局 `.replay-actions { grid-column: 2 }`（≤680px）会在单列
+   * 网格里生成 44px 的隐式第二列（320px 实测 164.4 + 44）。移动断点明确复位所有
+   * 子元素的行列定位，让正文占满整行、操作整行落在下方。
+   */
+  .library-theme .replay-row > * {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  .library-theme .replay-row .replay-actions {
+    justify-content: flex-start;
+    gap: 10px;
+  }
+
+  /* 触摸设备：行内主要操作目标不小于 44 px。 */
+  .library-theme .replay-row .replay-actions .button--small {
+    min-height: 44px;
+  }
+
+  .library-theme .replay-row .replay-actions .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .library-theme .archive-load-more {
+    margin: 14px 16px 18px;
+  }
+
+  .library-theme .page-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+/* 焦点可见：主题内控件沿用金色描边焦点环。 */
+.gate-theme :focus-visible,
+.library-theme :focus-visible {
+  outline: 2px solid var(--theme-gold);
+  outline-offset: 2px;
+}
+
+/*
+ * 本地打开面板（局部打开 `.wbrpack`）原本按 8—10 px 的深色战术台密度排版。
+ * 新主题的正文阈值是「主要正文／表单 ≥14 px、元信息 ≥12 px」，
+ * 这里在主题内抬高该组件的字号与触摸目标，不改组件自身 scoped 样式。
+ * compact 入口的完整帮助改为 `<details>` 默认折叠，只折叠说明，不折叠进度与错误。
+ */
+.gate-theme .gate-local .local-open__notes,
+.library-theme .library-upload__actions .local-open__notes {
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.gate-theme .gate-local .local-open__help,
+.library-theme .library-upload__actions .local-open__help {
+  color: var(--theme-subtle);
+  font-size: 12px;
+}
+
+.gate-theme .gate-local .local-open__help summary,
+.library-theme .library-upload__actions .local-open__help summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 12px 0;
+  color: var(--theme-subtle);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.gate-theme .gate-local .local-open__help summary:hover,
+.library-theme .library-upload__actions .local-open__help summary:hover {
+  color: var(--theme-text);
+}
+
+.gate-theme .gate-local .local-open__help p,
+.library-theme .library-upload__actions .local-open__help p {
+  margin: 6px 0 0;
+  color: var(--theme-muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.gate-theme .gate-local .local-open__selected,
+.library-theme .library-upload__actions .local-open__selected {
+  font-size: 14px;
+}
+
+.gate-theme .gate-local .local-open__selected b,
+.library-theme .library-upload__actions .local-open__selected b {
+  color: var(--theme-text);
+}
+
+.gate-theme .gate-local .local-open__size,
+.library-theme .library-upload__actions .local-open__size {
+  font-size: 12px;
+}
+
+.gate-theme .gate-local .local-open__progress,
+.library-theme .library-upload__actions .local-open__progress {
+  font-size: 12px;
+}
+
+.gate-theme .gate-local .local-open__cancel,
+.library-theme .library-upload__actions .local-open__cancel {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.gate-theme .gate-local .local-open__error,
+.library-theme .library-upload__actions .local-open__error {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.gate-theme .local-open__controls .button,
+.library-theme .library-upload__actions .local-open__controls .button {
+  min-height: 44px;
+}
+
+/*
+ * 播放台（管理台无品牌标志，故只涉及 desk）只替换图标来源：尺寸沿用 32 px，
+ * 并沿用原 `.desk-brand .brand-mark` 在 ≤680 px 隐藏的行为，不改顶栏布局。
+ */
+@media (max-width: 680px) {
+  .desk-brand .brand-sigil.brand-sigil {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  /* 首页单列后，本地打开按钮与主按钮同宽，保持触摸目标 44 px。 */
+  .gate-theme .gate-local .local-open__controls .button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+}
