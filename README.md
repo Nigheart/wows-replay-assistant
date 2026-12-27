@@ -5,6 +5,10 @@
 
 打完一局后，直接在桌面查看伤害、击沉、基础经验和队内排名。想知道胜负在哪里发生了变化，可以从回放库进入战术复盘，沿时间轴查看舰船位置、比分和关键事件。
 
+![今日战绩页面，使用虚构示例数据](docs/daily-demo.png)
+
+*公开测试版运行截图，使用虚构对局演示。*
+
 ## 开始使用
 
 1. 在 [Releases](https://github.com/Nigheart/wows-replay-assistant/releases) 中选择 Windows 资产 **WBR-Local-D数字.zip**。保留原文件名，完整解压到可写的新目录，双击 **wbr-local.exe**。
