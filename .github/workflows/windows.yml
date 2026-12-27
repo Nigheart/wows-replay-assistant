@@ -1,0 +1,37 @@
+name: Windows x64
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  beta:
+    runs-on: windows-2022
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: rustup override set 1.97.1
+      - run: git init third_party/wows-toolkit
+      - run: git -C third_party/wows-toolkit fetch --depth=1 https://github.com/landaire/wows-toolkit.git 6e1973e3c225f2e95859bb7d35968f87d1345466
+      - run: git -C third_party/wows-toolkit -c core.longpaths=true checkout --detach 6e1973e3c225f2e95859bb7d35968f87d1345466
+      - run: npm.cmd ci --prefix src/local-web
+      - run: npm.cmd run build --prefix src/local-web
+      - run: python -X utf8 src/validation/prepare.py
+      - run: cargo test --release --locked -p replay-lite -p wbr-local
+      - run: cargo build --release --locked --workspace --bins
+      - run: python -X utf8 src/validation/portable.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/WBR-Local-D*.zip
+          if-no-files-found: error
