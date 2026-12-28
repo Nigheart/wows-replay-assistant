@@ -293,6 +293,10 @@ fn run() -> Result<()> {
     result
 }
 fn main() {
+    // 打包检查直接读取当前二进制，不启动桌面、更新器或数据服务。
+    if env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--verify-bundled-art")) {
+        std::process::exit(if assets::bundle_complete() { 0 } else { 1 });
+    }
     if let Err(err) = upgrade::launch(run) {
         if env::var_os("WBR_TRIAL").is_some() {
             std::process::exit(1);

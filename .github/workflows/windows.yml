@@ -29,9 +29,4 @@ jobs:
       - run: python -X utf8 src/validation/prepare.py
       - run: cargo test --release --locked -p replay-lite -p wbr-local
       - run: cargo build --release --locked --workspace --bins
-      - run: python -X utf8 src/validation/portable.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-x64
-          path: dist/WBR-Local-D*.zip
-          if-no-files-found: error
+      # 公开源码检查不含游戏美术资源，不生成缺图的发行包。

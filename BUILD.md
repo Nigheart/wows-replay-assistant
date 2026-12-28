@@ -13,12 +13,13 @@ npm.cmd run build --prefix src/local-web
 python -X utf8 src/validation/prepare.py
 cargo test --release --locked -p replay-lite -p wbr-local
 cargo build --release --locked --workspace --bins
+# 仅在编译前已准备齐本机素材时执行下行
 python -X utf8 src/validation/portable.py
 ~~~
 
 前端由 Rust 编译时嵌入。修改界面后先重建前端再编译程序。prepare.py 从上游获取并核对字段表、游戏参数、简中及日文词条，在 game-data 下生成轻量字典。校验失败时请核对上游，保留失败信息，勿直接替换锁定值。生成物和工具包不提交。
 
-完成后在 dist 下找到 WBR-Local-D数字.zip。公开打包使用干净目录，排除本地回放、缓存、游戏原始资源及美术素材。测试更新请使用独立临时目录和回放副本。GitHub Release 的版本标签使用 v0.1.0-beta.1 形式，资产文件名中的内部构建号来自 src/local-app/product.json，每次发布须递增。
+完成后在 dist 下找到 WBR-Local-D数字.zip。D30 完整包在 cargo build 前需将本机素材放到 game-data/icons 和 game-data/terrain，路径见 src/local-app/build.rs。素材不入库。打包时校验 EXE 内的路径与内容摘要，缺失或变更时停止。更新素材需审核内容并同步 src/local-app/src/assets.rs 的基准摘要。无素材时可编译和测试源码，公开 CI 不生成发行包。测试更新请使用独立临时目录和回放副本。GitHub Release 的版本标签使用 v0.1.0-beta.1 形式，资产文件名中的内部构建号来自 src/local-app/product.json，每次发布须递增。
 
 本地回放冒烟可用以下命令，仅输出摘要数字与状态。
 

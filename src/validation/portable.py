@@ -1,27 +1,26 @@
 """按白名单生成个人免安装包。禁止把运行目录、测试回放和数据库归档。"""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
-import re
 import hashlib
+import subprocess
 import json
 import tempfile
 
 root=Path(__file__).resolve().parents[2]
 release=root/'target/release'
-assets=root/'game-data'
 dist=root/'dist'
 dist.mkdir(exist_ok=True)
 product=json.loads((root/'src/local-app/product.json').read_bytes())
 version=product['build']
 dest=dist/f'WBR-Local-D{version}.zip'
 files={name:release/name for name in ['wbr-local.exe','wbr-core-cli.exe']}
-# 公开包不附带原始游戏数据或开发机资源。
-if any((assets/key).exists() for key in ('terrain','icons')):
-    raise SystemExit('请在未引入本机美术资源的干净目录构建')
+if f'0.1.{version}.0\0'.encode('utf-16le') not in files['wbr-local.exe'].read_bytes():
+    raise SystemExit('请重新编译支持素材校验的桌面程序')
+if subprocess.run([files['wbr-local.exe'], '--verify-bundled-art'], timeout=30).returncode:
+    raise SystemExit('EXE 未通过内置素材校验，请检查 game-data/icons、terrain 并重新编译。')
 files['licenses/wows-toolkit.txt']=root/'third_party/wows-toolkit/LICENSE'
 # 放在旧版更新器接受的许可路径内。
 notices = dist / 'notices.txt'
-import subprocess
 metadata=json.loads(subprocess.check_output(['cargo','metadata','--locked','--format-version','1','--filter-platform','x86_64-pc-windows-msvc'],cwd=root))
 sources={pkg["name"]+" "+pkg["version"]: Path(pkg["manifest_path"]).parent for pkg in metadata["packages"] if pkg["source"]}
 npm=root/'src/local-web'
