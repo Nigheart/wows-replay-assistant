@@ -45,6 +45,7 @@ pub fn init(root: &Path) -> Result<()> {
         "CREATE TABLE IF NOT EXISTS trash(hash TEXT PRIMARY KEY)",
         [],
     )?;
+    c.execute_batch(include_str!("revisions.sql"))?;
     c.execute(
         "UPDATE analysis SET status='排队中' WHERE status LIKE '解析中%'",
         [],
@@ -115,6 +116,8 @@ fn fresh_battle(c: &Connection, hash: &str, started: u64) -> rusqlite::Result<bo
 }
 pub fn background(app: Shared) -> thread::JoinHandle<()> {
     thread::spawn(move || {
+        // 提前退港时，游戏可能要等本局结束才补写结算。只延后可选的未结算提醒。
+        let mut pending = std::collections::VecDeque::<(std::time::Instant, String)>::new();
         let started = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
@@ -129,6 +132,14 @@ pub fn background(app: Shared) -> thread::JoinHandle<()> {
                 };
                 let c = db(&app.root)?;
                 let _ = add_rank(&c);
+                if !prefs.battle_notify || !prefs.popup.partial {
+                    pending.clear();
+                }
+                while pending.front().is_some_and(|(t, _)| t.elapsed() >= Duration::from_secs(20 * 60)) {
+                    if let Some((_, hash)) = pending.pop_front() {
+                        let _ = crate::popup::send(&app.root, &c, &hash, &prefs.popup, false);
+                    }
+                }
                 let mut stmt=c.prepare("SELECT o.hash,coalesce(s.level,0) AS n FROM objects o LEFT JOIN summaries s ON s.hash=o.hash WHERE coalesce(s.level,0)<?1 ORDER BY n,o.mtime DESC LIMIT 12")?;
                 let items = stmt
                     .query_map([if prefs.summary { 2 } else { 1 }], |r| {
@@ -147,7 +158,12 @@ pub fn background(app: Shared) -> thread::JoinHandle<()> {
                         && prefs.battle_notify
                         && fresh_battle(&c, &hash, started).unwrap_or(false);
                     summarize(&c, &hash, level == 1, prefs.full)?;
-                    if notify {
+                    if notify && prefs.popup.partial && c.query_row(
+                        "SELECT json_extract(brief,'$.state')='无结算' FROM summaries WHERE hash=?",
+                        [&hash], |r| r.get::<_, bool>(0),
+                    )? {
+                        pending.push_back((std::time::Instant::now(), hash));
+                    } else if notify {
                         let _ = crate::popup::send(&app.root, &c, &hash, &prefs.popup, false);
                     }
                 }
@@ -531,6 +547,58 @@ fn add_rank(c: &Connection) -> Result<()> {
 #[cfg(test)]
 mod experience_tests {
     use super::*;
+    #[test]
+    fn same_battle_only() -> Result<()> {
+        let brief = json!({"stamp":"2025-01-01 12:00:00","build":123,"owner":"A",
+            "ship":{"key":"PASD610"},"mapKey":"19_OC_prey","state":"无结算"});
+        let mut settled = brief.clone();
+        settled["state"] = json!("战报可用");
+        let c = pair(&brief, &settled)?;
+        let count = || c.query_row("SELECT count(*) FROM settled_revisions", [], |r| r.get::<_, i64>(0));
+        assert_eq!(count()?, 1);
+        for (key, value) in [
+            ("owner", json!("B")), ("ship", json!({"key":"other"})),
+            ("stamp", json!("2025-01-01 12:01:00")), ("build", json!(124)),
+            ("mapKey", json!("other")), ("state", json!("无结算")),
+        ] {
+            let mut other = settled.clone();
+            other[key] = value;
+            c.execute("UPDATE summaries SET brief=? WHERE hash='b'", [other.to_string()])?;
+            assert_eq!(count()?, 0, "{key}");
+        }
+        c.execute("UPDATE summaries SET brief=? WHERE hash='b'", [settled.to_string()])?;
+        c.execute("UPDATE summaries SET brief=? WHERE hash='a'", [settled.to_string()])?;
+        assert_eq!(count()?, 0);
+        Ok(())
+    }
+
+    fn pair(before: &V, after: &V) -> Result<Connection> {
+        let c = Connection::open_in_memory()?;
+        c.execute_batch("CREATE TABLE objects(hash TEXT PRIMARY KEY,name TEXT,bytes INTEGER);
+            CREATE TABLE summaries(hash TEXT PRIMARY KEY,brief TEXT);
+            INSERT INTO objects VALUES('a','match.wowsreplay',10),('b','match.wowsreplay',20);")?;
+        c.execute_batch(include_str!("revisions.sql"))?;
+        c.execute("INSERT INTO summaries VALUES('a',?)", [before.to_string()])?;
+        let visible = || c.query_row("SELECT group_concat(hash) FROM summaries WHERE hash NOT IN
+            (SELECT previous FROM settled_revisions)", [], |r| r.get::<_, String>(0));
+        assert_eq!(visible()?, "a");
+        c.execute("INSERT INTO summaries VALUES('b',?)", [after.to_string()])?;
+        assert_eq!(visible()?, "b");
+        Ok(c)
+    }
+
+    #[test]
+    #[ignore = "需要同一场战斗的结算前后两份本机样本"]
+    fn real_revision_pair() -> Result<()> {
+        let load = |var| replay_lite::parse(&fs::read(std::env::var_os(var).unwrap()).unwrap());
+        let before = load("WBR_PARTIAL")?;
+        let after = load("WBR_SETTLED")?;
+        assert_eq!(before["state"], "无结算");
+        assert_eq!(after["state"], "战报可用");
+        pair(&before, &after)?;
+        Ok(())
+    }
+
     #[test]
     fn new_game_only_and_resume_matching_jobs() -> Result<()> {
         let c = Connection::open_in_memory()?;

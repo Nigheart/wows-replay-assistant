@@ -22,7 +22,7 @@ pub struct Options {
     scale: u16,
     seconds: u16,
     opacity: u8,
-    partial: bool,
+    pub(crate) partial: bool,
 }
 impl Default for Options {
     fn default() -> Self {
@@ -84,6 +84,13 @@ pub fn send(
     options: &Options,
     preview: bool,
 ) -> Result<()> {
+    if !preview && c.query_row(
+        "SELECT EXISTS(SELECT 1 FROM settled_revisions WHERE previous=?)",
+        [hash],
+        |r| r.get::<_, bool>(0),
+    )? {
+        return Ok(());
+    }
     let raw:String=c.query_row("SELECT coalesce(detail,brief) FROM summaries WHERE hash=? AND hash NOT IN (SELECT hash FROM trash)",[hash],|r|r.get(0))?;
     let mut b: V = serde_json::from_str(&raw)?;
     let full =
@@ -95,7 +102,7 @@ pub fn send(
     replay_lite::display_names(&mut b);
     let date = b["stamp"].as_str().unwrap_or("").get(..10).unwrap_or("");
     let mut stmt=c.prepare("SELECT coalesce(CASE WHEN json_extract(brief,'$.state')='战报可用' THEN json_extract(brief,'$.result') END,'') FROM summaries
- WHERE hash NOT IN (SELECT hash FROM trash) AND json_extract(brief,'$.owner')=?1 AND substr(json_extract(brief,'$.stamp'),1,10)=?2 ORDER BY json_extract(brief,'$.stamp') DESC,hash DESC")?;
+ WHERE hash NOT IN (SELECT previous FROM settled_revisions) AND hash NOT IN (SELECT hash FROM trash) AND json_extract(brief,'$.owner')=?1 AND substr(json_extract(brief,'$.stamp'),1,10)=?2 ORDER BY json_extract(brief,'$.stamp') DESC,hash DESC")?;
     let rows = stmt
         .query_map([b["owner"].as_str().unwrap_or(""), date], |r| {
             r.get::<_, String>(0)

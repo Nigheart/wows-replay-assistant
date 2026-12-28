@@ -542,7 +542,12 @@ pub async fn control(State(app): State<Shared>, Json(action): Json<String>) -> A
 }
 fn records(app: &App) -> Result<Value> {
     let c = db(&app.root)?;
-    let mut stmt=c.prepare("SELECT o.hash,o.name,o.bytes,o.mtime,(SELECT COUNT(*) FROM locations l WHERE l.hash=o.hash),(SELECT path FROM copies b WHERE b.hash=o.hash AND b.valid=1 LIMIT 1),(SELECT COUNT(*) FROM copies b WHERE b.hash=o.hash),s.brief,m.fav,m.note,m.tags,a.status,a.result,EXISTS(SELECT 1 FROM trash WHERE hash=o.hash) FROM objects o LEFT JOIN summaries s ON s.hash=o.hash LEFT JOIN marks m ON m.hash=o.hash LEFT JOIN analysis a ON a.hash=o.hash ORDER BY o.mtime DESC")?;
+    let mut stmt=c.prepare("SELECT o.hash,o.name,o.bytes,o.mtime,(SELECT COUNT(*) FROM locations l WHERE l.hash=o.hash),(SELECT path FROM copies b WHERE b.hash=o.hash AND b.valid=1 LIMIT 1),(SELECT COUNT(*) FROM copies b WHERE b.hash=o.hash),s.brief,m.fav,m.note,m.tags,a.status,a.result,EXISTS(SELECT 1 FROM trash WHERE hash=o.hash) FROM objects o LEFT JOIN summaries s ON s.hash=o.hash LEFT JOIN marks m ON m.hash=coalesce(
+        (SELECT hash FROM marks WHERE hash=o.hash),
+        (SELECT r.previous FROM settled_revisions r JOIN marks prior ON prior.hash=r.previous
+         JOIN objects older ON older.hash=r.previous WHERE r.final=o.hash ORDER BY older.mtime DESC LIMIT 1))
+        LEFT JOIN analysis a ON a.hash=o.hash
+        WHERE o.hash NOT IN (SELECT previous FROM settled_revisions) ORDER BY o.mtime DESC")?;
     let rows=stmt.query_map([],|row|{
  let hash:String=row.get(0)?;
  let name:String=row.get(1)?;let bytes:u64=row.get(2)?;let time:u64=row.get(3)?;
