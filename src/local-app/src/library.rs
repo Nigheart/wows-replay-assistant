@@ -40,6 +40,8 @@ pub struct Scan {
     pub files: Vec<Candidate>,
     count: u64,
     bytes: u64,
+    pub reopening: bool,
+    pub existing: bool,
     pub required: u64,
     pub free: u64,
     pub skipped: u64,

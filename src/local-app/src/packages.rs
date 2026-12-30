@@ -372,7 +372,7 @@ pub fn start(app: Shared, build: u64, kind: &str) -> Result<()> {
                 return Ok("数据校验通过".into());
             }
             if kind == "import" {
-                let Some(p) = crate::desktop::select_dir()? else {
+                let Some(p) = crate::desktop::select_dir("选择游戏数据包文件夹")? else {
                     return Ok("已取消导入".into());
                 };
                 return update(&app, build, Some(&p));

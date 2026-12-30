@@ -5,6 +5,8 @@ mod exchange;
 mod library;
 mod packages;
 mod popup;
+mod portable;
+mod preview;
 mod reports;
 mod upgrade;
 mod vault;
@@ -123,7 +125,12 @@ async fn pick(State(a): State<Shared>, Json(kind): Json<String>) -> Api<Json<Opt
         .picker
         .try_lock()
         .map_err(|_| invalid("已有文件夹选择窗口打开"))?;
-    let path = tokio::task::spawn_blocking(desktop::select_dir)
+    let title = if kind == "source" {
+        "选择回放文件夹"
+    } else {
+        "选择备份文件夹"
+    };
+    let path = tokio::task::spawn_blocking(move || desktop::select_dir(title))
         .await
         .map_err(invalid)?
         .map_err(invalid)?;
@@ -139,7 +146,7 @@ async fn pick(State(a): State<Shared>, Json(kind): Json<String>) -> Api<Json<Opt
     }
     Ok(Json(path))
 }
-fn inspect(a: &App, s: &Settings, save: bool) -> Result<Scan> {
+fn inspect(a: &Shared, s: &Settings, save: bool) -> Result<Scan> {
     anyhow::ensure!(
         a.targets.lock().unwrap().contains(&s.target),
         "请通过选择窗口指定备份位置"
@@ -154,8 +161,27 @@ fn inspect(a: &App, s: &Settings, save: bool) -> Result<Scan> {
         anyhow::ensure!(!s.groups.is_empty(), "请选择至少一个备份范围");
     }
     let mut scan = library::scan(s, &a.root)?;
+    let automatic = env::var_os("WBR_DATA_DIR").is_none();
+    let shared = s.target.join("WBR-Library");
+    if automatic && shared != a.root && shared.try_exists()? {
+        let chosen = portable::selected(&shared)?;
+        scan.existing = true;
+        scan.required = 0;
+        if save {
+            upgrade::open_library(a, chosen)?;
+            scan.reopening = true;
+        }
+        return Ok(scan);
+    }
     vault::estimate(&a.root, s, &mut scan)?;
     if save {
+        let establish = automatic
+            && !a.root.ends_with("WBR-Library")
+            && s.source.is_some()
+            && s.mode != library::Mode::Off;
+        if establish {
+            upgrade::check_switch(a)?;
+        }
         let _lock = a.saving.lock().unwrap();
         anyhow::ensure!(scan.fits(), "备份空间不足，请调整策略或更换目录");
         let mut conn = db(&a.root)?;
@@ -182,6 +208,10 @@ fn inspect(a: &App, s: &Settings, save: bool) -> Result<Scan> {
             }
             return Err(e.into());
         }
+        if establish {
+            upgrade::open_library(a, a.root.clone())?;
+            scan.reopening = true;
+        }
         a.monitor.reset();
     }
     Ok(scan)
@@ -202,7 +232,7 @@ fn run() -> Result<()> {
     let Some(_session) = desktop::single_instance(silent)? else {
         return Ok(());
     };
-    let root = upgrade::data_root()?;
+    let root = portable::resolve()?;
     fs::create_dir_all(&root).context("无法建立数据目录，请将程序放在可写目录")?;
     let root = library::normal(&root)?;
     let lock = File::options()
@@ -254,7 +284,7 @@ fn run() -> Result<()> {
         picker: Default::default(),
         saving: Default::default(),
     });
-    upgrade::check(false);
+    upgrade::check();
     let worker = vault::start(app.clone());
     let quick = reports::background(app.clone());
     let full = reports::full_worker(app.clone());

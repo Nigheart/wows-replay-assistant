@@ -27,7 +27,7 @@ section{margin:0;overflow:visible;background:var(--panel);border:1px solid var(-
 .stats small{font-size:12px}.stats small b{font-weight:500}
 .upper,.lower{display:grid;gap:16px;margin-top:16px}
 .upper{grid-template-columns:minmax(0,2.22fr) minmax(320px,1fr)}
-.lower{grid-template-columns:1fr 1.09fr;align-items:start}
+.lower{grid-template-columns:minmax(415px,0.88fr) minmax(580px,1.22fr);align-items:start}
 .heading{min-height:29px;gap:11px}
 .streak,.pill{background:#3c3930;color:var(--gold);padding:4px 8px;font-size:12px;border-radius:5px}.streak svg{margin-right:3px;width:14px;height:14px}
 .switch{gap:0;padding:3px;background:#0b1d27;border-radius:7px}.switch button{background:none;border:0;font-size:12px;height:25px;color:#b3cbd6;padding:0 13px;border-radius:5px}.switch .on{background:#215056;color:var(--mint);font-weight:600}
@@ -94,3 +94,28 @@ td b{font-weight:500}.identity{display:inline-flex;align-items:center;gap:6px;fo
 .todayPage .hull span{display:block;max-width:128px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(max-width:1350px){.todayPage header{gap:8px}.todayPage header button{padding-inline:9px}.todayPage header .right{gap:6px}.todayPage .date{font-size:12px}}
 @media(max-width:1240px){.todayPage header{flex-wrap:wrap;height:auto;padding-block:14px}.lower{grid-template-columns:1fr}}
+
+#recent table{table-layout:fixed}
+#recent :is(th,td){padding-inline:4px}
+#recent th:first-child{width:48px}
+#recent th:nth-child(3){width:16%}
+#recent td:nth-child(3){overflow:hidden;text-overflow:ellipsis}
+#recent th:nth-child(4){width:64px}
+#recent th:nth-child(5){width:70px}
+#recent th:last-child{width:170px;text-align:center}
+.lower :deep(.identity){max-width:100%;vertical-align:middle}
+.lower :deep(.identity img),.lower :deep(.tier){flex-shrink:0}
+.matchActions{display:flex;gap:4px;justify-content:center}
+.matchActions :deep(button){display:inline-flex;justify-content:center;align-items:center;background:#1b3946;color:#bcdae7;border:1px solid transparent;min-width:0;width:27px;height:28px;padding:0;border-radius:5px;gap:4px;font-size:12px}
+.matchActions :deep(button:last-child){width:68px;background:#234754;color:#dfedf4;font-weight:600}
+.matchActions :deep(svg){width:14px;height:14px}
+.matchActions :deep(button.replay){background:#175051;color:var(--mint)}
+.matchActions :deep(button[aria-pressed=true]),.matchActions :deep(.progressAction){color:var(--gold)}
+.matchActions :deep(button:hover:not(:disabled)){border-color:var(--mint);background:#28505d}
+.matchActions :deep(button:disabled){opacity:.5;cursor:not-allowed}
+@media(min-width:1241px) and (max-width:1470px){
+ .lower section{padding-inline:10px}
+ #ships :is(th,td){padding-inline:3px}
+ #ships :deep(.identity){max-width:145px}
+}
+@media(max-width:1240px){#recent{grid-row:1}}

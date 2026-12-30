@@ -138,3 +138,8 @@ td:nth-child(2) small{font-size:11.5px;font-variant-numeric:tabular-nums}
 .work .logo small{font-size:11px;color:#9bb6c4;letter-spacing:1px}
 .work .logo small span{margin-left:3px;letter-spacing:.4px;color:#6ad9c9;font-variant-numeric:tabular-nums}
 @media(max-width:1400px){.work .logo{gap:5px}.work .logo b{font-size:15px}.work .logo img{width:28px;height:28px}}
+
+.detail .terrain.final{height:clamp(180px,30vh,340px);background:#092844}
+.terrain.final>img{object-fit:contain}
+.terrain.final>div{background:linear-gradient(transparent 82%,#071a27ee);padding:6px 9px}
+.terrain .frameOverlay,.chartGrid .frameOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

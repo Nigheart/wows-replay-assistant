@@ -39,12 +39,22 @@ struct Progress {
     errors: Vec<String>,
     failed: usize,
 }
+#[derive(Default, Serialize)]
+struct Audit {
+    running: bool,
+    checked: usize,
+    total: usize,
+    failed: usize,
+    reused: usize,
+}
 #[derive(Default)]
 pub struct Monitor {
     epoch: AtomicU64,
     paused: AtomicBool,
     quit: AtomicBool,
     progress: Mutex<Progress>,
+    verify: AtomicBool,
+    audit: Mutex<Audit>,
 }
 impl Monitor {
     pub fn reset(&self) {
@@ -79,6 +89,7 @@ pub fn init(root: &Path) -> Result<()> {
  PRAGMA user_version=2; COMMIT;",
         )?;
     }
+    c.execute_batch("CREATE TABLE IF NOT EXISTS verified(path TEXT PRIMARY KEY,hash TEXT,bytes INTEGER,mtime INTEGER,created INTEGER)")?;
     Ok(())
 }
 pub fn active(root: &Path) -> Result<bool> {
@@ -110,7 +121,7 @@ pub fn configure(c: &Connection, s: &Settings, scan: &Scan) -> Result<()> {
     )?;
     Ok(())
 }
-fn destination(base: &Path, hash: &str) -> PathBuf {
+pub(crate) fn destination(base: &Path, hash: &str) -> PathBuf {
     base.join("WBR-Backups")
         .join(&hash[..2])
         .join(format!("{hash}.wowsreplay"))
@@ -235,6 +246,12 @@ fn publish(c: &Connection, base: &Path, hash: &str, name: &str) -> Result<()> {
         "INSERT OR REPLACE INTO copies VALUES(?,?,1)",
         params![text(&final_path)?, hash],
     )?;
+    if let Some((size, modified, created)) = stamp(&final_path) {
+        tx.execute(
+            "INSERT OR REPLACE INTO verified VALUES(?,?,?,?,?)",
+            params![text(&final_path)?, hash, size, modified, created],
+        )?;
+    }
     tx.execute("DELETE FROM transfers WHERE hash=?", [hash])?;
     tx.commit()?;
     Ok(())
@@ -302,46 +319,128 @@ fn copy_with_space(
 struct Session {
     seen: HashMap<PathBuf, (u64, u64, Instant)>,
     done: HashSet<PathBuf>,
-    checks: HashMap<PathBuf, (u64, u64)>,
+    restored: bool,
+}
+fn stamp(path: &Path) -> Option<(u64, u64, u64)> {
+    let m = path.symlink_metadata().ok()?;
+    (m.is_file() && m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0)
+        .then(|| (m.len(), m.last_write_time(), m.creation_time()))
 }
 fn inspect_copies(c: &Connection, session: &mut Session, monitor: &Monitor, id: u64) -> Result<()> {
-    let mut stmt = c.prepare("SELECT path,hash,valid FROM copies")?;
+    let mut stmt=c.prepare("SELECT b.path,b.hash,b.valid,v.bytes,v.mtime,v.created FROM copies b LEFT JOIN verified v ON v.path=b.path AND v.hash=b.hash")?;
     let rows = stmt
         .query_map([], |r| {
+            let saved = match r.get::<_, Option<u64>>(3)? {
+                Some(size) => Some((size, r.get::<_, u64>(4)?, r.get::<_, u64>(5)?)),
+                None => None,
+            };
             Ok((
                 PathBuf::from(r.get::<_, String>(0)?),
                 r.get::<_, String>(1)?,
                 r.get::<_, bool>(2)?,
+                saved,
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    for (path, hash, old) in rows {
-        if monitor.changed(id) {
-            break;
-        }
-        let stamp = path
-            .symlink_metadata()
-            .ok()
-            .map(|m| (m.len(), m.last_write_time()));
-        if old && stamp.is_some() && session.checks.get(&path) == stamp.as_ref() {
-            continue;
-        }
-        let valid = stamp.is_some() && verify(&path, &hash).is_ok();
-        if old != valid {
-            c.execute(
-                "UPDATE copies SET valid=? WHERE path=?",
-                params![valid, text(&path)?],
-            )?;
-            if !valid {
-                session.done.clear()
-            }
-        }
-        if let Some(key) = stamp {
-            session.checks.insert(path, key);
-        } else {
-            session.checks.remove(&path);
+    let force = monitor.verify.swap(false, SeqCst);
+    let mut todo = vec![];
+    for (path, hash, valid, saved) in &rows {
+        let now = stamp(path);
+        if force
+            || (*valid && (now.is_none() || now != *saved))
+            || (!*valid && now.is_some() && now != *saved)
+        {
+            todo.push((path, hash, *valid, now))
         }
     }
+    if !force && todo.is_empty() {
+        let mut audit = monitor.audit.lock().unwrap();
+        if audit.total == 0 {
+            audit.reused = rows.len();
+        }
+        return Ok(());
+    }
+    *monitor.audit.lock().unwrap() = Audit {
+        running: true,
+        total: todo.len(),
+        reused: rows.len() - todo.len(),
+        ..Default::default()
+    };
+    for group in todo.chunks(64) {
+        let mut checked = vec![];
+        for &(path, hash, old, now) in group {
+            if monitor.changed(id) {
+                monitor.audit.lock().unwrap().running = false;
+                return Ok(());
+            }
+            let valid = now.is_some() && verify(path, hash).is_ok() && stamp(path) == now;
+            checked.push((path, hash, old, now, valid));
+        }
+        let tx = c.unchecked_transaction()?;
+        for (path, hash, old, now, valid) in checked {
+            if old != valid {
+                tx.execute(
+                    "UPDATE copies SET valid=? WHERE path=? AND hash=?",
+                    params![valid, text(path)?, hash],
+                )?;
+                if !valid {
+                    session.done.clear();
+                    session.restored = false
+                }
+            }
+            if let Some((size, modified, created)) = now {
+                tx.execute(
+                    "INSERT OR REPLACE INTO verified VALUES(?,?,?,?,?)",
+                    params![text(path)?, hash, size, modified, created],
+                )?;
+            } else {
+                tx.execute("DELETE FROM verified WHERE path=?", [text(path)?])?;
+            }
+            let mut audit = monitor.audit.lock().unwrap();
+            audit.checked += 1;
+            if !valid {
+                audit.failed += 1
+            }
+        }
+        tx.commit()?;
+    }
+    monitor.audit.lock().unwrap().running = false;
+    Ok(())
+}
+
+// 复用上次已完成的来源映射。仅跳过当前策略已经满足的文件。
+fn restore_session(c: &Connection, s: &Settings, scan: &Scan, session: &mut Session) -> Result<()> {
+    let mut stmt = c.prepare("SELECT hash FROM locations WHERE path=? AND bytes=? AND mtime=?")?;
+    let mut valid =
+        c.prepare("SELECT EXISTS(SELECT 1 FROM copies WHERE path=? AND hash=? AND valid=1)")?;
+    for f in &scan.files {
+        let hash: Option<String> = stmt
+            .query_row(params![text(&f.path)?, f.size, f.modified], |r| r.get(0))
+            .optional()?;
+        let Some(h) = hash.filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+        else {
+            continue;
+        };
+        let excluded = s.mode == Mode::Off
+            || (s.mode == Mode::Custom && !s.groups.contains(&f.group))
+            || (s.mode == Mode::New
+                && c.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM baseline WHERE hash=?)",
+                    [&h],
+                    |r| r.get::<_, bool>(0),
+                )?);
+        if excluded
+            || valid.query_row(params![text(&destination(&s.target, &h))?, h], |r| {
+                r.get::<_, bool>(0)
+            })?
+        {
+            session
+                .seen
+                .insert(f.path.clone(), (f.size, f.modified, Instant::now()));
+            session.done.insert(f.path.clone());
+        }
+    }
+    session.restored = true;
     Ok(())
 }
 fn index(c: &Connection, s: &Settings, f: &Candidate) -> Result<()> {
@@ -433,6 +532,9 @@ fn pass(app: &App, c: &Connection, session: &mut Session, id: u64) -> Result<()>
         return Ok(());
     }
     let mut scan = library::scan(&s, &app.root)?;
+    if !session.restored {
+        restore_session(c, &s, &scan, session)?;
+    }
     let paths: HashSet<_> = scan.files.iter().map(|f| f.path.clone()).collect();
     session.seen.retain(|p, _| paths.contains(p));
     session.done.retain(|p| paths.contains(p));
@@ -508,6 +610,7 @@ pub fn start(app: Shared) -> thread::JoinHandle<()> {
                 && let Err(e) = db(&app.root).and_then(|c| pass(&app, &c, &mut session, id))
             {
                 *m.progress.lock().unwrap() = Progress::default();
+                m.audit.lock().unwrap().running = false;
                 report(m, format!("{e:#}"))
             }
             let failed = m.progress.lock().unwrap().failed > 0;
@@ -534,6 +637,13 @@ pub async fn control(State(app): State<Shared>, Json(action): Json<String>) -> A
     match action.as_str() {
         "pause" => app.monitor.paused.store(true, SeqCst),
         "resume" => app.monitor.paused.store(false, SeqCst),
+        "verify" => {
+            if app.monitor.paused.load(SeqCst) {
+                return Err(invalid("请先恢复扫描"));
+            }
+            app.monitor.verify.store(true, SeqCst);
+            app.monitor.audit.lock().unwrap().running = true;
+        }
         "retry" => {}
         _ => return Err(invalid("未知操作")),
     }
@@ -558,7 +668,7 @@ fn records(app: &App) -> Result<Value> {
  Ok(json!({"info":info,"trash":row.get::<_,bool>(13)?,"fav":row.get::<_,Option<bool>>(8)?.unwrap_or(false),"note":row.get::<_,Option<String>>(9)?.unwrap_or_default(),"tags":row.get::<_,Option<String>>(10)?.unwrap_or_default(),"task":row.get::<_,Option<String>>(11)?,"ready":row.get::<_,Option<String>>(12)?.is_some(),"hash":hash,"name":name,"bytes":bytes,"date":time.saturating_sub(116444736000000000)/10000,"sources":sources,"backup":backup,"lost":backup.is_none()&&known>0}))
  })?.collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(
-        json!({"packages":crate::packages::status(app),"stopped":app.jobs.pause.load(SeqCst),"rows":rows,"progress":*app.monitor.progress.lock().unwrap(),"paused":app.monitor.paused.load(SeqCst)}),
+        json!({"audit":*app.monitor.audit.lock().unwrap(),"packages":crate::packages::status(app),"stopped":app.jobs.pause.load(SeqCst),"rows":rows,"progress":*app.monitor.progress.lock().unwrap(),"paused":app.monitor.paused.load(SeqCst)}),
     )
 }
 pub async fn listing(State(app): State<Shared>) -> Api<Json<Value>> {
@@ -639,6 +749,74 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn incremental_after_restart() -> Result<()> {
+        let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        fs::create_dir(&dir)?;
+        let dir = library::normal(&dir)?;
+        let (src, data) = (dir.join("src"), dir.join("data"));
+        fs::create_dir(&src)?;
+        fs::create_dir(&data)?;
+        init(&data)?;
+        let c = db(&data)?;
+        let s = Settings {
+            source: Some(src.clone()),
+            target: data.join("backups"),
+            mode: Mode::All,
+            groups: vec![],
+            summary: true,
+            full: false,
+            battle_notify: false,
+            popup: Default::default(),
+            startup: false,
+            notify: false,
+        };
+        let a = src.join("a.wowsreplay");
+        let b = src.join("b.wowsreplay");
+        fs::write(&a, "first")?;
+        let monitor = Monitor::default();
+        let run = || -> Result<usize> {
+            let mut st = Session::default();
+            inspect_copies(&c, &mut st, &monitor, 0)?;
+            let scan = library::scan(&s, &data)?;
+            restore_session(&c, &s, &scan, &mut st)?;
+            let mut n = 0;
+            for f in &scan.files {
+                if !st.done.contains(&f.path) {
+                    index(&c, &s, f)?;
+                    n += 1;
+                }
+            }
+            Ok(n)
+        };
+        assert_eq!(run()?, 1);
+        let copy = destination(&s.target, &format!("{:x}", Sha256::digest(b"first")));
+        let stamp0 = stamp(&copy);
+        assert_eq!(run()?, 0);
+        fs::write(&b, "second")?;
+        assert_eq!(run()?, 1);
+        assert_eq!(stamp(&copy), stamp0);
+        fs::write(&b, "second-final")?;
+        assert_eq!(run()?, 1);
+        assert_eq!(run()?, 0);
+        fs::remove_file(&copy)?;
+        assert_eq!(run()?, 1);
+        assert_eq!(fs::read(&copy)?, b"first");
+        fs::write(&copy, b"broken!")?;
+        assert!(run().is_err());
+        assert_eq!(fs::read(&copy)?, b"broken!");
+        fs::write(&copy, b"first")?;
+        monitor.verify.store(true, SeqCst);
+        assert_eq!(run()?, 0);
+        assert_eq!(monitor.audit.lock().unwrap().checked, 3);
+        assert_eq!(monitor.audit.lock().unwrap().failed, 0);
+        fs::remove_file(a)?;
+        assert_eq!(run()?, 0);
+        assert_eq!(fs::read(&copy)?, b"first");
+        drop(c);
+        fs::remove_dir_all(dir)?;
+        Ok(())
+    }
+    #[test]
     fn new_and_selected() -> Result<()> {
         let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         fs::create_dir(&root)?;
@@ -687,4 +865,30 @@ mod tests {
         fs::remove_dir_all(root)?;
         Ok(())
     }
+}
+
+#[cfg(test)]
+pub(crate) fn check_incremental(root: &Path) -> Result<()> {
+    let c = db(root)?;
+    let s = read_settings(root)?.unwrap();
+    let monitor = Monitor::default();
+    inspect_copies(&c, &mut Session::default(), &monitor, 0)?;
+    let n = monitor.audit.lock().unwrap().checked;
+    println!("initial verification: {n}");
+    let scan = library::scan(&s, root)?;
+    for f in &scan.files {
+        index(&c, &s, f)?;
+    }
+    let mut restart = Session::default();
+    let monitor = Monitor::default();
+    inspect_copies(&c, &mut restart, &monitor, 0)?;
+    restore_session(&c, &s, &scan, &mut restart)?;
+    assert_eq!(restart.done.len(), scan.files.len());
+    assert_eq!(monitor.audit.lock().unwrap().checked, 0);
+    println!(
+        "restart: {} source files reused, {} backup files reused",
+        restart.done.len(),
+        monitor.audit.lock().unwrap().reused
+    );
+    Ok(())
 }

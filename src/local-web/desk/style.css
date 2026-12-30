@@ -1411,7 +1411,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--sea-bright); }
 .own-review__settlement-link { display: inline-flex; justify-self: start; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border: 1px solid #8a7953; background: #292b24; color: #efda9c; font: inherit; font-size: 11px; cursor: pointer; }
 .own-review__settlement-link:hover { border-color: #c0a96f; background: #373629; }
 .own-review__settlement-link:focus-visible { outline: 2px solid #e4cd84; outline-offset: 2px; }
-.settlement-target { scroll-margin-top: 18px; }
+dialog.settlement-target { margin: auto; padding: 0; max-height: 84dvh; overflow: auto; overscroll-behavior: contain; color: inherit; background: #10262f; border: 1px solid #375760; }
+dialog.settlement-target::backdrop { background: #031015bb; }
+.settlement-actions { position: sticky; top: 0; z-index: 2; display: flex; justify-content: flex-end; padding: 8px; background: #10262f; }
 
 .map-terrain { filter: brightness(1.15) saturate(.6) contrast(1.08); opacity: .96; }
 .map-vessel__label { border: 0 !important; background: transparent !important; box-shadow: none !important; color: #edf2e9 !important; -webkit-text-stroke: .25px #071419; text-shadow: 0 1px 2px #071419, 0 0 5px #071419; }

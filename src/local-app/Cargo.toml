@@ -6,6 +6,7 @@ rust-version="1.97"
 publish=false
 
 [dependencies]
+windows={version="0.62.2",features=["Win32_Foundation","Win32_System_Com","Win32_UI_Shell"]}
 anyhow="1"
 axum="0.8"
 tokio={version="1",features=["rt-multi-thread","net","sync","macros"]}
@@ -13,7 +14,7 @@ rusqlite={version="0.37",features=["bundled"]}
 serde={version="1",features=["derive"]}
 serde_json="1"
 uuid={version="1",features=["v4"]}
-windows-sys={version="0.61",features=["Win32_Foundation","Win32_Security","Win32_System_Threading","Win32_System_LibraryLoader","Win32_System_Com","Win32_System_Registry","Win32_UI_Controls_Dialogs","Win32_UI_WindowsAndMessaging","Win32_UI_Shell","Win32_UI_Shell_Common","Win32_Graphics_Gdi","Win32_Graphics_GdiPlus","Win32_System_SystemInformation","Win32_Storage_FileSystem"]}
+windows-sys={version="0.61",features=["Win32_Foundation","Win32_Security","Win32_Security_Cryptography","Win32_System_Threading","Win32_System_LibraryLoader","Win32_System_Com","Win32_System_Registry","Win32_UI_Controls_Dialogs","Win32_UI_WindowsAndMessaging","Win32_UI_Shell","Win32_UI_Shell_Common","Win32_Graphics_Gdi","Win32_Graphics_GdiPlus","Win32_System_SystemInformation","Win32_Storage_FileSystem"]}
 sha2="0.10"
 replay-lite={path="../replay-lite"}
 toml="0.8"

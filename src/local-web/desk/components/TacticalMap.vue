@@ -21,6 +21,7 @@ const props = defineProps<{
   selectedObjectIds: string[]
   selectedEventId: string | null
   layers: Record<string, boolean>
+  ended?: boolean
   battleResult?: ReturnType<typeof presentSettlementResultValue>
   /** 消耗品图标来源（D20.M3）；默认官方，缺资源逐项回退自绘。 */
   iconSource?: 'official' | 'vector'
@@ -30,6 +31,7 @@ const emit = defineEmits<{
   selectObject: [objectId: string]
   selectEvent: [event: BattleEvent]
   clearSelection: []
+  settlement: []
   focusExpandTrigger: []
   ready: []
 }>()
@@ -1239,6 +1241,7 @@ onUnmounted(() => {
       </button>
 
       <div v-if="battleResult" class="map-battle-result" :class="`map-battle-result--${battleResult.tone}`" role="status">{{ battleResult.text }}</div>
+      <button v-if="ended" type="button" class="own-review__settlement-link map-settlement" @click.stop="emit('settlement')">{{ strings.ownReviewGoSettlement }}</button>
     </div>
     <div class="map-footline">
       <div class="map-legend" role="group" :aria-label="strings.mapLegend">
@@ -1254,14 +1257,21 @@ onUnmounted(() => {
         <span class="map-shell-key"><i />{{ strings.mapMainBattery }}</span>
         <span class="map-shell-key map-shell-key--secondary"><i />{{ strings.mapSecondaryBattery }}</span>
       </template>
-      <span>{{ strings.compassAxes }}</span>
-      <span v-if="!terrainLoaded">{{ strings.mapFallback }}</span><span v-if="layers.relations">{{ strings.notBallistic }}</span>
+      <span v-if="!terrainLoaded">{{ strings.mapFallback }}</span>
     </div>
   </div>
   </Teleport>
 </template>
 
 <style scoped>
+.map-settlement {
+  position: absolute;
+  z-index: 31;
+  left: 50%;
+  top: min(calc(50% + clamp(36px, 7vh, 78px)), 100% - 40px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
 .map-battle-result {
   position: absolute;
   inset: 0;

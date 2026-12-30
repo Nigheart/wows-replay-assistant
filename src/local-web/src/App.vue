@@ -3,7 +3,7 @@ import {productName,buildLabel} from './product'
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 type Pref = {source:string|null,target:string,mode:'all'|'new'|'custom'|'off',groups:string[],popup:{position:string,scale:number,seconds:number,opacity:number,partial:boolean},battle_notify:boolean,summary:boolean,full:boolean,startup:boolean,notify:boolean}
 type Data = {active:boolean,sources:string[],root:string,defaultTarget:string,saved:Pref|null}
-type Scan = {count:number,bytes:number,required:number,free:number,skipped:number,groups:Record<string,number>}
+type Scan = {existing:boolean,reopening:boolean,count:number,bytes:number,required:number,free:number,skipped:number,groups:Record<string,number>}
 const token=document.querySelector<HTMLMetaElement>('meta[name=session]')!.content
 const data=ref<Data>(),draft=ref<Pref>(),scan=ref<Scan>()
 const editing=ref(true),busy=ref(false),problem=ref(''),message=ref('')
@@ -65,6 +65,7 @@ function save(skip=false){perform(async()=>{
  const d=data.value!
  if(skip)draft.value={...defaults(d),source:null}
  scan.value=await post<Scan>('save',draft.value)
+ if(scan.value?.reopening){appInfo.value.restarting=true;appInfo.value.message='正在打开独立回放库。重启后请在新页面继续。';return}
  d.active=true;d.saved=JSON.parse(JSON.stringify(draft.value))
  history.replaceState(null,'','/')
  editing.value=false;setTimeout(()=>message.value='',6000)
@@ -98,12 +99,12 @@ const previous=ref<Choice[]>([]),selection=ref<Choice>(),review=ref<HTMLDialogEl
 const isLibrary=computed(()=>selection.value?.count!=null)
 async function switchTo(kind:'download'|'data'|'local'|'previous'|'zip',candidate?:Choice){
  const v=appInfo.value
- if(data.value?.saved&&JSON.stringify(draft.value)!==JSON.stringify(data.value.saved)){
+ if(editing.value&&data.value?.saved&&JSON.stringify(draft.value)!==JSON.stringify(data.value.saved)){
     updateError.value='请先保存或放弃当前设置，再切换版本或回放库。';return
  }
  updateError.value='';choosing.value=true
  try{
-    const p=kind==='download'?{version:v.version,digest:v.digest,size:v.size,path:'GitHub / '+v.repo}:await post<Choice|null>('upgrade',{action:kind,version:candidate?.version,path:candidate?.path})
+    const p=kind==='download'?{version:v.version,digest:v.digest,size:v.size,path:''}:await post<Choice|null>('upgrade',{action:kind,version:candidate?.version,path:candidate?.path})
     if(!p)return
     selection.value=p
     await nextTick()
@@ -114,7 +115,7 @@ async function switchTo(kind:'download'|'data'|'local'|'previous'|'zip',candidat
 async function applySelected(){
  const p=selection.value
  if(!p||submitting.value)return
- submitting.value=true;updateError.value=''
+ dismissed.value=false;submitting.value=true;updateError.value=''
  await versionStatus(p.ticket?'apply':'download',p.ticket?{ticket:p.ticket}:{version:p.version,digest:p.digest})
  submitting.value=false
  if(!updateError.value)review.value?.close()
@@ -155,8 +156,9 @@ function files(id:string){const f=document.getElementById(id) as HTMLInputElemen
 <div><h2>{{previous.length?'发现旧版回放库':'已有回放库？'}}</h2>
 <p>沿用已有的回放、战报、收藏和备注。第一次使用可直接在下方设置。</p></div>
 <div class="choices"><button v-for="v in previous" :key="v.path" :title="v.path" class="previous" :disabled="choosing||appInfo.busy" @click="switchTo('previous',v)">沿用 D{{v.version}} <b>{{v.count}} 场</b></button>
-<button :disabled="choosing||appInfo.busy" @click="switchTo('data')">选择旧版目录</button></div></section>
-<div v-if="editing" class="notice"><b>回放保护</b>保存后按所选策略扫描真实文件并创建副本。仅新增以首次启用时的目录为界，关闭备份仍会索引。已有副本不会自动删除。</div>
+<button :disabled="choosing||appInfo.busy" @click="switchTo('data')">选择备份或旧版目录</button></div></section>
+<div v-if="editing&&scan?.existing" class="notice"><b>发现独立回放库</b>保存后会重启并沿用该库原来的设置、回放与解析结果。</div>
+<div v-else-if="editing" class="notice"><b>回放保护</b>保存后按所选策略扫描真实文件并创建副本。仅新增以首次启用时的目录为界，关闭备份仍会索引。已有副本不会自动删除。</div>
 <div role="alert" v-if="problem||insufficient" class="warn">{{problem||'目标磁盘空间不足。请更换备份位置或选择仅新增。'}}</div>
 <div v-if="message" class="success" :class="{toast:!editing}">{{message}}</div>
 <fieldset :disabled="busy||appInfo.restarting" v-if="editing">
@@ -189,38 +191,36 @@ function files(id:string){const f=document.getElementById(id) as HTMLInputElemen
 </div>
 </section>
 <section v-if="data.active"><h2>收藏、标签与备注</h2><p>换电脑或重建回放库前，保存一份个人整理记录。恢复时仅更新库里能匹配的对局，回放文件需要单独备份。</p><input id="marks" type="file" hidden accept=".json" @change="restoreMarks(($event.target as HTMLInputElement).files![0])"><div class="actions"><button @click="exportMarks">备份个人记录</button><button @click="files('marks')">从备份恢复</button></div></section><section><h2>托盘与退出</h2><p>关闭浏览器后，本机服务仍在运行。双击任务栏右下角的托盘图标可重新打开，右键选择「退出本地服务」可结束应用。</p>
+<details v-if="data.saved" class="localInstall"><summary>离线安装</summary><div class="actions">
+<button :disabled="choosing||appInfo.busy" @click="switchTo('zip')">选择 ZIP 更新包</button>
+<button :disabled="choosing||appInfo.busy" @click="switchTo('local')">选择已解压目录</button></div></details>
 <div class="actions"><button v-if="!data.active" @click="save(true)">暂时跳过</button><button v-if="problem" @click="perform(preview)">重试</button><button class="primary" :disabled="!!invalid" @click="save()">{{busy?'处理中…':draft.source&&draft.mode!=='off'?'保存并启用备份':'保存并进入回放库'}}</button></div></section>
 </div></fieldset>
 <LibraryView v-if="lib" v-show="!editing" :lib="lib" :post="post" :pref="draft" @settings="edit" @refresh="refresh" @control="control"/>
 <div class="warn" v-if="offline">{{offline}}</div>
 <section v-if="editing" class="updates">
-<div><h2>程序更新 <b>{{buildLabel}}</b></h2>
-<p>{{appInfo.source||'本地体验版'}}　{{appInfo.message}}</p>
-<div v-if="appInfo.version" class="notes"><strong>D{{appInfo.version}}　{{fmt(appInfo.size)}}</strong><p>{{appInfo.notes}}</p></div>
-<div class="actions"><button v-if="appInfo.version" class="primary" :disabled="appInfo.busy||choosing" @click="switchTo('download')">下载并重启</button>
-<button v-if="appInfo.source" :disabled="appInfo.offline||choosing||appInfo.busy" @click="updateError='';versionStatus('check')">{{appInfo.offline?'当前离线':'检查程序更新'}}</button>
-<button :disabled="choosing||appInfo.busy" @click="switchTo('zip')">选择 ZIP 更新包</button>
-<button :disabled="choosing||appInfo.busy" @click="switchTo('local')">选择已解压目录</button></div></div>
 <div><h2>当前回放库</h2><p>{{data.root}}</p>
-<p>{{appInfo.custom?'数据位置由 WBR_DATA_DIR 指定。':'切换后直接使用原目录，保留现有库。请勿删除旧数据目录。'}}</p>
+<p>{{appInfo.custom?'数据位置由 WBR_DATA_DIR 指定。':'选择备份根目录即可沿用独立回放库。更改备份位置不会移动当前索引和已有副本。'}}</p>
 <button v-if="data.saved&&!appInfo.custom" :disabled="choosing||appInfo.busy" @click="switchTo('data')">切换回放库</button></div>
 </section>
 <dialog class="review" ref="review" aria-labelledby="reviewTitle" @close="selection=undefined;updateError=''">
 <template v-if="selection">
 <h2 id="reviewTitle">{{isLibrary?'沿用这个回放库？':'安装程序更新？'}}</h2>
 <div class="reviewValue">{{isLibrary?selection.count?.toLocaleString()+' 场回放':buildLabel+' → D'+selection.version}} <small v-if="selection.size">{{fmt(selection.size)}}</small></div>
-<div class="reviewPath">{{selection.path}}</div>
-<p v-if="isLibrary">重启后直接使用这个目录。现有回放库会保留，两个库不会合并。请保留所选目录和备份文件夹。</p>
+<div v-if="selection.path" class="reviewPath">{{selection.path}}</div>
+<p v-else-if="appInfo.notes" class="notes">{{appInfo.notes}}</p>
+<p v-if="isLibrary">重启后沿用所选回放库。首次建立独立库会合并使用同一备份目录的旧库，原有文件会保留。</p>
 <p v-else>确认后校验文件并重启，保留当前回放库和旧程序。请只安装可信来源的更新包。</p>
 <p v-if="appInfo.gameBusy" role="status">游戏数据正在更新，完成后即可继续。</p>
 <p v-if="updateError" class="warn">{{updateError}}</p>
 <div class="actions"><button autofocus :disabled="submitting" @click="review?.close()">取消</button>
 <button class="primary" :disabled="appInfo.gameBusy||appInfo.busy||submitting" @click="applySelected">{{isLibrary?'沿用并重启':'安装并重启'}}</button></div>
 </template></dialog>
-<div v-if="editing&&updateError&&!selection" role="alert" class="versionToast" @click="updateError=''">{{updateError}}　关闭</div>
+<div v-if="updateError&&!selection" role="alert" class="versionToast" @click="updateError=''">{{updateError}}　关闭</div>
 <div v-if="appInfo.busy&&!appInfo.restarting&&!review?.open&&!appInfo.message?.includes('检查程序版本')" class="versionToast" role="status">{{appInfo.message}}</div>
 <div v-if="appInfo.restarting" class="versionToast">{{appInfo.message}}</div>
-<div v-else-if="!editing&&!dismissed&&appInfo.version" class="versionToast">可更新至 D{{appInfo.version}}<button @click="edit">查看更新</button><button @click="dismissed=true">稍后</button></div>
+<div v-else-if="!dismissed&&!appInfo.busy&&!selection&&!updateError&&appInfo.failed" class="versionToast" role="alert">{{appInfo.message}}<button @click="dismissed=true">关闭</button></div>
+<div v-else-if="!editing&&!dismissed&&!selection&&!updateError&&!appInfo.busy&&appInfo.version" class="versionToast" >可更新至 D{{appInfo.version}}<button @click="switchTo('download')">查看更新</button><button @click="dismissed=true">稍后</button></div>
 </main><main v-else><p>{{problem||'正在读取本机设置…'}}</p><button v-if="problem" @click="load">重试</button></main>
 </template>
 <style>.toast{position:fixed;bottom:34px;right:20px;z-index:30;pointer-events:none;animation:disappear .25s 1.6s forwards}@keyframes disappear{to{opacity:0}}</style>
@@ -238,7 +238,7 @@ function files(id:string){const f=document.getElementById(id) as HTMLInputElemen
 .previous b{margin-left:8px;color:#6ee4cb}
 
 .updates,.inherit,.versionToast{display:flex;gap:20px;align-items:center;justify-content:space-between;border:1px solid #264652;border-radius:10px;background:#102731;padding:16px 20px;margin:16px 0;color:#d7ecf3}
-.updates{align-items:flex-start}.updates>div{flex:1;min-width:0;overflow-wrap:anywhere}.updates h2{display:flex;gap:12px;align-items:center}.updates b{font-size:13px;color:#64dac8}.updates .actions{justify-content:flex-start;flex-wrap:wrap}.notes{white-space:pre-line;max-height:180px;overflow:auto}.versionToast{position:fixed;bottom:10px;right:24px;z-index:1000;box-shadow:0 8px 30px #0007}
+.localInstall summary{cursor:pointer;color:#9fbcc8}.localInstall .actions{justify-content:flex-start}.updates{align-items:flex-start}.updates>div{flex:1;min-width:0;overflow-wrap:anywhere}.updates h2{display:flex;gap:12px;align-items:center}.updates b{font-size:13px;color:#64dac8}.updates .actions{justify-content:flex-start;flex-wrap:wrap}.notes{white-space:pre-line;max-height:180px;overflow:auto}.versionToast{position:fixed;bottom:10px;right:24px;z-index:1000;box-shadow:0 8px 30px #0007}
 </style>
 
 <style scoped>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 import {Database,HardDrive,Download,CheckCircle2,AlertCircle,FolderOpen,ShieldCheck,Trash2,RefreshCw} from 'lucide-vue-next'
-const props=defineProps<{packs:any,versions:{id:number,version:string,count:number}[]}>()
-const emit=defineEmits<{pack:[kind:string,id?:number]}>()
+const props=defineProps<{audit:any,paused:boolean,packs:any,versions:{id:number,version:string,count:number}[]}>()
+const emit=defineEmits<{verify:[],pack:[kind:string,id?:number]}>()
 const task=computed(()=>props.packs.progress||{})
 const percent=computed(()=>task.value.total?Math.floor(task.value.done*100/task.value.total):0)
 const items=computed(()=>{
@@ -22,6 +22,14 @@ const mb=(n:number)=>(n/1048576).toFixed(1)+' MB'
 </script>
 <template>
 <div class="dataPage">
+<section class="transfer" v-if="audit">
+<div class="actionsRow"><ShieldCheck/><div>
+<h2>回放备份</h2>
+<p v-if="audit.running">正在核验已有文件 {{audit.checked}} / {{audit.total}}，不会重复复制。</p>
+<p v-else-if="audit.total">上次核验 {{audit.checked}} 份，发现 {{audit.failed}} 份异常。缺失时自动尝试从原件补回，损坏的副本保留。</p>
+<p v-else>已沿用 {{audit.reused}} 份备份。日常只处理新增或变化的回放。</p></div>
+<button :disabled="paused||audit.running" @click="emit('verify')">{{paused?'已暂停扫描':audit.running?'校验中':'完整性检查'}}</button></div>
+</section>
 <section class="source">
 <div class="intro"><Database/><div><h2>完整复盘数据</h2><p>快速战报使用内置数据。完整解析优先使用独立数据包，也能直接读取版本匹配的本机游戏。</p></div></div>
 <div class="stats"><div>本机游戏可用<b>{{items.filter(v=>v.game&&!v.old).length}} 个版本</b></div><div>缺少版本数据<b :class="{amber:need}">{{need}} 场回放</b></div><div>独立包占用<b>{{mb(size)}}</b></div></div>

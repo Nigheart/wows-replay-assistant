@@ -41,6 +41,7 @@ const emit = defineEmits<{ back: [] }>()
  * - 服务器 v2 导入回放：使用网站官方资源，不请求导入私有资源路由。
  */
 provide(ASSET_RESOLVER_KEY, props.desk.resolver)
+const fromToday = new URLSearchParams(window.location.search).get('from') === 'today'
 const isLocal = computed(() => props.desk.kind === 'local')
 const isSample = computed(() => props.desk.kind === 'sample')
 const isGuest = computed(() => props.desk.kind === 'server' && !!props.desk.guestAnalysisId)
@@ -143,7 +144,7 @@ const ownHpPercent = computed(() => hpPercent(ownSnapshot.value?.hp?.value, ownS
 const isSmallRibbon = (key:string) => liveRibbonAssetKey(key).endsWith('::subribbon')
 const ownLiveRibbonCounts = computed(() => [...(snapshot.value?.liveStats.ribbons ?? [])].sort((a,b)=>Number(isSmallRibbon(a.ribbonKey))-Number(isSmallRibbon(b.ribbonKey))))
 const ownLiveDamage = computed(() => snapshot.value?.liveStats.selfEnemyDamage)
-const settlementTarget = ref<HTMLElement | null>(null)
+const settlementTarget = ref<HTMLDialogElement | null>(null)
 const battleEndTime = computed(() => dataset.value?.timing.battleEndSeconds ?? dataset.value?.timing.battleResultSeconds)
 const battleEnded = computed(() => {
   return battleEndTime.value !== undefined && currentTime.value >= battleEndTime.value
@@ -327,13 +328,6 @@ function markOwnSilhouetteFailed(): void {
 function selectObject(objectId: string) {
   playback.selectEvent(null)
   playback.selectObject(objectId)
-}
-
-function scrollToSettlement() {
-  const target = settlementTarget.value
-  if (!target) return
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  target.focus({ preventScroll: true })
 }
 
 function seekFromHistory(seconds: number) {
@@ -547,7 +541,7 @@ watch([shipNames, playerNames], () => scheduleMapMeasure(), { flush: 'post' })
             :own-object-id="ownEntry?.objectId"
           />
           <button v-else-if="dataset && !isGuest && !isSample" class="button button--gold button--small" type="button" :title="strings.exportTitle" @click="showExport = true">{{ strings.exportTitle }}</button>
-          <button class="button button--quiet button--small" type="button" @click="emit('back')">{{ isLocal ? '返回回放库' : isGuest ? '返回游客首页' : isSample ? '返回首页' : strings.replayLibrary }}</button>
+          <button class="button button--quiet button--small" type="button" @click="emit('back')">{{ isLocal ? (fromToday ? '返回今日战绩' : '返回回放库') : isGuest ? '返回游客首页' : isSample ? '返回首页' : strings.replayLibrary }}</button>
         </div>
       </div>
       <!-- D22.G2：品牌栏与信息栏合并为一条紧凑条；原独立信息条（积分／占点／视角）并入此处。
@@ -712,6 +706,7 @@ watch([shipNames, playerNames], () => scheduleMapMeasure(), { flush: 'post' })
             :dataset="dataset" :snapshot="snapshot" :ship-names="shipNames" :player-names="playerNames"
             :selected-object-ids="playbackState.selectedObjectIds" :selected-event-id="playbackState.selectedEventId" :layers="layers"
             :icon-source="iconSource" :battle-result="battleMapResult" v-model:expanded="mapExpanded"
+            @settlement="settlementTarget?.showModal()" :ended="battleEnded"
             @focus-expand-trigger="mapExpandTrigger?.focus()"
             @ready="mapReady = true"
             @select-object="selectObject" @select-event="selectEvent" @clear-selection="playback.clearSelection"
@@ -793,7 +788,6 @@ watch([shipNames, playerNames], () => scheduleMapMeasure(), { flush: 'post' })
                   </span>
                 </div>
               </section>
-              <button v-if="battleEnded" class="own-review__settlement-link" type="button" @click.stop="scrollToSettlement">{{ strings.ownReviewGoSettlement }} <span aria-hidden="true">↓</span></button>
             </template>
             <p v-else class="muted-copy">{{ strings.noOwnShip }}</p>
             </div>
@@ -817,9 +811,10 @@ watch([shipNames, playerNames], () => scheduleMapMeasure(), { flush: 'post' })
       </main>
 
       <StateHistory :dataset="dataset" :current-time="currentTime" @seek="seekFromHistory" />
-      <div v-if="battleEnded" id="final-settlement" ref="settlementTarget" class="settlement-target" tabindex="-1">
+      <dialog v-if="battleEnded" ref="settlementTarget" class="settlement-target" :aria-label="strings.ownReviewGoSettlement" @click.self="settlementTarget?.close()">
+        <div class="settlement-actions"><button type="button" class="own-review__settlement-link" @click="settlementTarget?.close()">{{ strings.close }}</button></div>
         <SettlementCard :dataset="dataset" />
-      </div>
+      </dialog>
     </template>
 
     <!-- D26 TP11：本地模式不渲染服务器导出面板（服务器导出需要 replayId 与出图任务）。 -->

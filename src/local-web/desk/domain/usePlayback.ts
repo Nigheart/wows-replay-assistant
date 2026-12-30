@@ -16,7 +16,9 @@ export function playbackTimeRangeMaximum(recordedEndSeconds: number, stepSeconds
 }
 
 export function playbackTimeFromRangeValue(value: number, sliderMaximum: number, recordedEndSeconds: number): number {
-  return value >= sliderMaximum ? recordedEndSeconds : value
+  // range 会把 853.9000000000001 序列化成 853.9，末格要落到真实结束时刻。
+  const tolerance = Number.EPSILON * Math.max(1, Math.abs(sliderMaximum)) * 4
+  return value >= sliderMaximum - tolerance ? recordedEndSeconds : value
 }
 
 export interface PlaybackState {

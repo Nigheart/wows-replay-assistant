@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { BattleEvent, ReplayDataset } from '../domain/types'
 import { formatReplayTime } from '../domain/history'
 import { parseCapturePointChange, parseRecordedDurationSeconds, presentBurningFlagsAdded, presentConsumableKind, presentShipClass, strings } from '../strings'
+import { capturePointLabel } from '../domain/mapPresentation'
 import IconGlyph from './IconGlyph.vue'
 
 const props = defineProps<{
@@ -131,7 +132,7 @@ function captureOwnerLabel(teamId: number | null): string {
   const relation = props.dataset.roster.find((entry) => entry.teamId === teamId)?.team
   if (relation === 'friendly') return strings.friendly
   if (relation === 'enemy') return strings.enemy
-  return `${strings.captureTeam} ${teamId}`
+  return ''
 }
 
 function eventSummary(event: BattleEvent): string {
@@ -140,9 +141,12 @@ function eventSummary(event: BattleEvent): string {
   }
   if (event.kind === 'capture_owner_changed') {
     const change = parseCapturePointChange(event.detail)
-    return change
-      ? `${strings.capturePointLabel} ${change.index}　${captureOwnerLabel(change.previousTeamId)} → ${captureOwnerLabel(change.currentTeamId)}`
-      : strings.captureOwnershipChange
+    if (!change) return strings.captureOwnershipChange
+    const letter = capturePointLabel('capture_zone:' + change.index, 'Known(Control)')
+    const point = letter ? letter + ' 点' : strings.capturePointLabel
+    if (change.currentTeamId === null) return point + '已中立'
+    const owner = captureOwnerLabel(change.currentTeamId)
+    return owner ? owner + '占领 ' + point : point + '已被占领'
   }
   if (event.kind === 'consumable_activated') {
     const kind = presentConsumableKind(event.cause) ?? strings.unknownConsumableType

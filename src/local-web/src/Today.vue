@@ -89,7 +89,7 @@ async function preview(){
       <button class="primary" @click="preview" :disabled="!latest"><BellRing :size="16"/>预览赛后弹窗</button><button title="赛后提醒设置" @click="emit('settings')"><Settings2 :size="17"/></button>
     </div>
   </header>
-  <p v-if="notice||externalError" class="noticeLine">{{notice||externalError}}</p>
+  <p v-if="notice||externalError" class="noticeLine">{{externalError||notice}}</p>
   <section class="stats">
     <div v-for="(item,i) in metrics" :key="i">
       <label><img v-if="item.img" :src="icon(item.img)"><component v-else :is="i===0?CalendarDays:Medal" :size="17"/>{{item.title}}</label>
@@ -142,9 +142,10 @@ async function preview(){
     </section>
     <section id="recent"><div class="heading"><h2>{{showAll?'今日对局':'最近对局'}}</h2><button v-if="shipFilter!=null" class="pill" @click="shipFilter=null">{{shipLabel}} <X :size="12"/></button>
       <button class="right link" @click="showAll=!showAll">{{showAll?'收起':'查看全部'}}<component :is="showAll?ChevronUp:ChevronRight" :size="15"/></button></div>
-      <table><thead><tr><th>时间</th><th>舰船</th><th>地图</th><th>结果</th><th>伤害</th></tr></thead>
-      <tbody><tr v-for="g in recent" :key="g.hash" @click="open(g)"><td><button class="plain">{{g.time}}</button></td><td><ship-id :ship="g.ship"/></td><td>{{g.map}}</td>
-        <td><span class="outcome" :class="color(g)">{{result(g)}}</span></td><td>{{num(g.dmg)}}</td></tr></tbody></table>
+      <table><thead><tr><th>时间</th><th>舰船</th><th>地图</th><th>结果</th><th>伤害</th><th>操作</th></tr></thead>
+      <tbody><tr v-for="g in recent" :key="g.hash" @click="open(g)"><td><button class="plain">{{g.time}}</button></td><td><ship-id :ship="g.ship"/></td><td :title="g.map">{{g.map}}</td>
+        <td><span class="outcome" :class="color(g)">{{result(g)}}</span></td><td>{{num(g.dmg)}}</td>
+        <td @click.stop><div class="matchActions"><slot name="actions" :row="g.row"/></div></td></tr></tbody></table>
       <p v-if="!recent.length" class="empty">暂无对局</p>
     </section>
   </div>

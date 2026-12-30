@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FinalFrame,{type Frame} from './FinalFrame.vue'
 import {productName,buildLabel} from './product'
 import {nextTick,ref,computed,watch,onMounted,onUnmounted} from 'vue'
 import {CalendarDays,Maximize2,Star,FolderClosed,CheckCircle2,Users,User,ChartColumnIncreasing,Play,HardDrive,ListChecks,Search,RefreshCw,ChevronRight,X,ChevronLeft,Download,FolderOpen,Pause,Trash2,Clock,RotateCcw,SlidersHorizontal,Columns3,Timer,ChevronDown,ChevronsUp,ChevronsDown,Minus,Zap,ArrowDown,ArrowUp,Ellipsis,CircleAlert,MapPin,Database,Tag,Plus,CirclePlay,ListFilter,FileText,ShieldCheck} from 'lucide-vue-next'
@@ -189,6 +190,19 @@ const metrics=computed(()=>{
 })
 const chart=ref<HTMLDialogElement>()
 const loadedMap=ref('')
+const frame=ref<Frame>()
+watch(()=>current.value?.ready && terrain(details.value) ? current.value.hash : '',(key,_,cleanup)=>{
+ frame.value=undefined
+ if(!key)return
+ let active=true
+ const timer=setTimeout(async()=>{
+  try{
+   const result:Frame=await props.post('result',{hash:key,kind:'preview'})
+   if(active&&(result.paths.some(path=>path.length)||result.kills.length))frame.value=result
+  }catch{ /* 旧解析缺少坐标时保留地形 */ }
+ },140)
+ cleanup(()=>{active=false;clearTimeout(timer)})
+},{immediate:true})
 const fullMap=ref({src:'',name:'',mode:''})
 function openChart(){
  const info=details.value
@@ -216,7 +230,7 @@ const available=['地图','组队','击沉','基础经验','解析状态']
 const shown=(s:string)=>!hidden.value.includes(s)
 const mainFilters=['模式','舰种','胜负','组队']
 const filtersOn=computed(()=>!!(start.value||end.value||Object.keys(filter.value).some(k=>filter.value[k]&&!mainFilters.includes(k))))
-const status=computed(()=>props.lib.paused?'已暂停扫描与备份':!props.pref.source?'尚未选择回放目录':props.lib.progress.scanning?'正在入库':props.pref.mode==='off'?'仅索引，备份已关':'正在监听')
+const status=computed(()=>props.lib.paused?'已暂停扫描与备份':!props.pref.source?'尚未选择回放目录':props.lib.audit?.running?'正在校验已有备份':props.lib.progress.scanning?'正在增量入库':props.pref.mode==='off'?'仅索引，备份已关':'正在监听')
 const notes=ref<HTMLInputElement>()
 function focusTags(){if(!current.value)select(visible.value[0]);editingTags.value=true;requestAnimationFrame(()=>notes.value?.focus())}
 watch(page,()=>requestAnimationFrame(()=>{if(grid.value)grid.value.scrollTop=0}))
@@ -265,9 +279,18 @@ onUnmounted(()=>window.removeEventListener('hashchange',followLink))
 <div class="storage"><div>回放备份 <small>{{(backupBytes/1073741824).toFixed(2)}} GB</small></div>
 <progress :value="backupN" :max="library.length||1"></progress><small>{{backupN}} / {{library.length}} 场已备份</small></div>
 </nav>
-<Today v-if="daily" :external-error="err" v-show="!tab" :rows="library" :date="today" :post="post" :initial="initialUser" @open="openDaily" @settings="emit('settings')" @back="go()"/>
+<Today v-if="daily" :external-error="err" v-show="!tab" :rows="library" :date="today" :post="post" :initial="initialUser" @open="openDaily" @settings="emit('settings')" @back="go()">
+  <template #actions="{row:r}">
+    <button :title="r.fav?'取消收藏':'收藏'" :aria-pressed="r.fav" @click="save(r,!r.fav)"><Star :fill="r.fav?'currentColor':'none'"/></button>
+    <button :title="r.info.state==='战报可用'?'快速战报':r.info.state" :disabled="r.info.state!=='战报可用'" @click="openDaily(r)"><ChartColumnIncreasing/></button>
+    <button title="导出回放原档" :disabled="exporting" @click="download(r)"><Download/></button>
+    <button v-if="r.ready" class="replay" title="查看复盘" @click="playing=r.hash"><Play fill="currentColor"/>复盘</button>
+    <button v-else-if="active(r)" class="progressAction" :title="r.task+'，查看任务'" @click="tab=1"><Clock/>{{downloadPercent(r)!=null?downloadPercent(r)+'%':r.task==='等待数据包'?'等数据包':r.task.replace('解析中','')||'解析中'}}</button>
+    <button v-else :title="blocked(r)||r.task||'完整解析'" :disabled="!!blocked(r)" @click="queue(r)"><Zap/>{{blocked(r)?'不可用':r.task?'重试':'解析'}}</button>
+  </template>
+</Today>
 <div v-show="!daily||tab" class="workspace">
-<div class="top bar"><button v-if="tab||trash||tag||scope!=='全部回放'" @click="returnToLibrary"><ChevronLeft/>返回回放库</button><h1>{{title}}</h1>
+<div class="top bar"><button v-if="tab||trash||tag||scope!=='全部回放'" @click="returnToLibrary"><ChevronLeft/>{{daily?'返回今日战绩':'返回回放库'}}</button><h1>{{title}}</h1>
 <input id="replays" type="file" hidden multiple accept=".wowsreplay" @change="upload(($event.target as HTMLInputElement).files)">
 
 <template v-if="!tab"><small class="push light" :class="{muted:lib.paused||!pref.source}" :title="pref.source">{{status}}</small>
@@ -326,7 +349,7 @@ onUnmounted(()=>window.removeEventListener('hashchange',followLink))
 <div v-if="menu" class="popover cols"><button @click="act('retry',current)">重新生成摘要</button><button v-if="current.ready" :disabled="!!active(current)||!!blocked(current)" @click="queue(current)">重新解析</button>
 <button :disabled="exporting" @click="download(current)">导出原档</button><button @click="remove([current])">{{trash?'还原回放':'移到回收站'}}</button></div>
 <small v-if="details.ship"><span class="grade">{{tier(details.ship.tier)}}</span>　{{nations[details.ship.nation]}}　{{classes[details.ship.kind]}}</small>
-<div class="terrain"><img v-if="terrain(details)" :key="terrain(details)" :src="terrain(details)" alt="" @load="loadedMap=terrain(details)" @error="loadedMap='';($event.target as HTMLImageElement).hidden=true"><div><b><MapPin/> {{details.map||'地图未知'}}</b><span>{{details.mode}}</span></div>
+<div class="terrain" :class="{final:frame}"><img v-if="terrain(details)" :key="terrain(details)" :src="terrain(details)" alt="" @load="loadedMap=terrain(details)" @error="loadedMap='';($event.target as HTMLImageElement).hidden=true"><FinalFrame v-if="frame" :frame="frame"/><div><b><MapPin/> {{details.map||'地图未知'}}</b><span>{{details.mode}}</span></div>
 <button v-if="loadedMap&&loadedMap===terrain(details)" class="openChart" @click="openChart" title="查看完整海图" aria-label="查看完整海图"><Maximize2/></button></div>
 <div class="bar summary"><b :class="details.result">{{details.result||'暂无结算'}}</b><small class="push">{{details.stamp?.slice(0,16)}}</small></div>
 <p v-if="details.dmg==null&&details.xp==null&&!details.reason">暂无结算数据，可在下方添加标签和备注。</p><div v-else-if="details.dmg!=null||details.xp!=null" class="scores"><div v-for="[label,n] in [['造成伤害',num(details.dmg)],['击沉',num(details.kills)],['基础经验',num(details.xp)],['队内排名',details.rank?details.rank+' / '+details.teamSize:'—']]" :key="label"><small>{{label}}</small><strong>{{n}}</strong></div></div>
@@ -355,7 +378,7 @@ onUnmounted(()=>window.removeEventListener('hashchange',followLink))
 <div><span>{{r.info.result}}　伤害 {{num(r.info.dmg)}}</span><small>{{r.info.owner}}　击沉 {{num(r.info.kills)}}　基础经验 {{num(r.info.xp)}}</small></div>
 <div>{{downloadPercent(r)!=null?'下载中 '+downloadPercent(r)+'%':r.task}}<progress v-if="active(r)" max="100" :value="r.task.includes('%')?parseInt(r.task.slice(3)):downloadPercent(r)"></progress></div>
 <button v-if="active(r)" @click="act('cancel',r)">取消</button><button v-else-if="r.ready" @click="playing=r.hash"><Play/>查看复盘</button><button v-else :disabled="!!blocked(r)" @click="queue(r)">重试</button></div></section>
-<DataPage v-if="tab===2" :packs="packs" :versions="versions" @pack="pack"/>
+<DataPage v-if="tab===2" :audit="lib.audit" :paused="lib.paused" @verify="emit('control','verify')" :packs="packs" :versions="versions" @pack="pack"/>
 </div></div>
 <dialog ref="chart" class="fullChart" aria-labelledby="chartName" @click.self="chart?.close()" @close="fullMap.src=''">
 <div class="chartTitle bar"><MapPin/><h2 id="chartName">{{fullMap.name}}</h2><small>{{fullMap.mode}}</small>
@@ -366,7 +389,7 @@ onUnmounted(()=>window.removeEventListener('hashchange',followLink))
 <path v-for="i in 9" :key="i" :d="'M'+i*100+' 0v1000 M0 '+i*100+'h1000'" stroke="#c5ebff" stroke-opacity=".28" stroke-width="1.5"/>
 <g v-for="(letter,i) in 'ABCDEFGHIJ'" :key="letter" fill="#b3dce5" text-anchor="middle" font-size="18">
 <text :x="50+i*100" y="-8">{{letter}}</text><text x="-16" :y="56+i*100">{{i+1}}</text></g>
-</svg></div>
+</svg><FinalFrame v-if="frame" :frame="frame" large/></div>
 </dialog>
 <dialog v-if="pending.length" ref="promptBox" class="downloadAsk" aria-labelledby="askTitle" @cancel="pending=[]">
 <h2 id="askTitle">下载数据包并继续解析？</h2>
@@ -375,7 +398,7 @@ onUnmounted(()=>window.removeEventListener('hashchange',followLink))
 <div class="bar"><button @click="pending=[]">取消</button><button v-if="localOnly" @click="submitFull(false)">使用本机游戏</button><button class="primary push" @click="submitFull(true)"><Download/>下载并解析</button></div>
 </dialog>
 <Report v-if="report" :d="report" @back="report=null"/>
-<iframe v-if="playing" :src="'/desk#'+playing" title="战术复盘"/><button class="exit" v-if="playing&&!deskReady" @click="playing=''">退出复盘</button>
+<iframe v-if="playing" :src="(daily?'/desk?from=today#':'/desk#')+playing" title="战术复盘"/><button class="exit" v-if="playing&&!deskReady" @click="playing=''">退出复盘</button>
 </div></template>
 
 <style scoped src="./library.css"></style>

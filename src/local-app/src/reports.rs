@@ -318,7 +318,7 @@ pub async fn result(State(app): State<Shared>, Json(body): Json<V>) -> Api<Respo
         let root = app.root.join("results").join(id);
         let name = match body["kind"].as_str() {
             Some("manifest") => "manifest.json",
-            Some("chunk") => "chunks/dataset.json",
+            Some("chunk" | "preview") => "chunks/dataset.json",
             _ => bail!("不支持此数据类型"),
         };
         let p = root.join(name);
@@ -327,6 +327,11 @@ pub async fn result(State(app): State<Shared>, Json(body): Json<V>) -> Api<Respo
                 .starts_with(app.root.join("results").canonicalize()?),
             "越界"
         );
+        if body["kind"] == "preview" {
+            let manifest = root.join("manifest.json").canonicalize()?;
+            ensure!(manifest.starts_with(app.root.join("results").canonicalize()?), "越界");
+            return crate::preview::render(&fs::read(manifest)?, &fs::read(p)?);
+        }
         Ok(fs::read(p)?)
     })
     .await

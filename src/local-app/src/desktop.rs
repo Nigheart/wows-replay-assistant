@@ -118,34 +118,48 @@ pub fn select_zip() -> Result<Option<PathBuf>> {
     let len = buf.iter().position(|v| *v == 0).unwrap_or(buf.len());
     Ok(Some(std::ffi::OsString::from_wide(&buf[..len]).into()))
 }
-pub fn select_dir() -> Result<Option<PathBuf>> {
-    // 每个选择器使用独立的 STA 线程，系统返回的 PIDL 由调用方释放。
+pub fn select_dir(title: &str) -> Result<Option<PathBuf>> {
+    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+    use windows::Win32::UI::Shell::{
+        FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS,
+        FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
+    };
+    use windows::core::{HRESULT, HSTRING};
+
+    // 在同一线程销毁对话框及结果，再释放这次 STA 初始化。
+    struct Apartment;
+    impl Drop for Apartment {
+        fn drop(&mut self) {
+            unsafe { CoUninitialize() }
+        }
+    }
     unsafe {
         ensure!(
             CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32) >= 0,
             "无法启动目录选择器"
         );
-        let mut buffer = [0u16; 260];
-        let prompt = wide("选择本机文件夹");
-        let bi = BROWSEINFOW {
-            lpszTitle: prompt.as_ptr(),
-            ulFlags: BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE,
-            ..std::mem::zeroed()
-        };
-        let id = SHBrowseForFolderW(&bi);
-        let ok = !id.is_null() && SHGetPathFromIDListW(id, buffer.as_mut_ptr()) != 0;
-        CoTaskMemFree(id.cast());
-        CoUninitialize();
-        if id.is_null() {
-            return Ok(None);
+        let _sta = Apartment;
+        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+        dialog.SetOptions(
+            dialog.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM
+                | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR,
+        )?;
+        dialog.SetTitle(&HSTRING::from(title))?;
+        if let Err(err) = dialog.Show(None) {
+            if err.code() == HRESULT::from_win32(ERROR_CANCELLED) {
+                return Ok(None);
+            }
+            return Err(err.into());
         }
-        ensure!(ok, "请选择本地文件夹或较短的路径");
-        let n = buffer.iter().position(|&x| x == 0).unwrap_or(buffer.len());
-        Ok(Some(crate::library::normal(Path::new(
-            &String::from_utf16(&buffer[..n])?,
-        ))?))
+        let item = dialog.GetResult()?;
+        let raw = item.GetDisplayName(SIGDN_FILESYSPATH)?;
+        use std::os::windows::ffi::OsStringExt;
+        let path = std::ffi::OsString::from_wide(raw.as_wide());
+        CoTaskMemFree(raw.0.cast());
+        Ok(Some(crate::library::normal(Path::new(&path))?))
     }
 }
+
 // 在小尺寸托盘上绘制青色锚形标记。Windows 复制图标后释放句柄。
 fn notify(hwnd: HWND, op: u32) -> bool {
     unsafe {
@@ -257,7 +271,7 @@ pub fn tray(root: &Path, url: String, silent: bool) -> Result<()> {
             notify(hwnd, NIM_ADD),
             "无法添加托盘图标，请检查 Windows 资源管理器"
         );
-        crate::upgrade::ready()?;
+        crate::upgrade::ready(root)?;
         if !silent {
             browser(false)
         }
@@ -405,6 +419,16 @@ pub fn post_battle(root: &Path) -> bool {
 #[cfg(test)]
 mod instance_tests {
     use super::*;
+    #[test]
+    #[ignore = "需要交互式 Windows 桌面，依次选择测试目录并取消"]
+    fn native_directory_picker() -> Result<()> {
+        let expected = std::env::var_os("WBR_TEST_FOLDER").unwrap();
+        let chosen = select_dir("选择回放文件夹（验证）")?;
+        assert_eq!(chosen, Some(crate::library::normal(Path::new(&expected))?));
+        assert_eq!(select_dir("选择备份文件夹（验证）")?, None);
+        Ok(())
+    }
+
     #[test]
     fn concurrent_process() -> Result<()> {
         const TEST_KEY: &str = "WBR_TEST_INSTANCE_KEY";
