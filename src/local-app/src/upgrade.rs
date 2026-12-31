@@ -535,12 +535,16 @@ fn work(f: impl FnOnce() -> Result<Value> + Send + 'static) {
     });
 }
 pub fn check() {
+    start_check(false);
+}
+
+fn start_check(manual: bool) {
     if BUSY.swap(true, SeqCst) {
         return;
     }
-    set(json!({"message":"正在检查程序版本…"}));
+    set(json!({"checking":true,"message":"正在检查程序版本…"}));
     work(move || {
-        if let Ok(msg) = fs::read_to_string(home()?.join("update-error.txt")) {
+        if !manual && let Ok(msg) = fs::read_to_string(home()?.join("update-error.txt")) {
             return Ok(json!({"failed":true,"message":msg}));
         }
         if env::var_os("WBR_OFFLINE").is_some() {
@@ -551,7 +555,13 @@ pub fn check() {
             &repo,
             &format!("https://api.github.com/repos/{repo}/releases?per_page=20"),
         )
-        .map_err(|_| anyhow::anyhow!("自动更新失败"))
+        .map_err(|_| {
+            anyhow::anyhow!(if manual {
+                "检查更新失败，请稍后重试"
+            } else {
+                "自动更新失败"
+            })
+        })
     })
 }
 
@@ -717,7 +727,7 @@ fn install_zip(bytes: Vec<u8>, v: u64) -> Result<Uuid> {
 pub(crate) fn check_switch(app: &Shared) -> Result<()> {
     ensure!(NEXT.lock().unwrap().is_none(), "即将重启");
     ensure!(
-        !BUSY.load(SeqCst) || STATE.lock().unwrap()["message"] == "正在检查程序版本…",
+        !BUSY.load(SeqCst) || STATE.lock().unwrap()["checking"] == true,
         "正在更新，请稍后保存"
     );
     ensure!(
@@ -757,6 +767,7 @@ fn action(app: &Shared, body: &Value) -> Result<Value> {
     let op = body["action"].as_str().unwrap_or("");
     match op {
         "status" => {}
+        "check" => start_check(true),
         "libraries" => {
             if env::var_os("WBR_DATA_DIR").is_some() {
                 return Ok(json!([]));

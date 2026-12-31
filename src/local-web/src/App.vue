@@ -89,6 +89,24 @@ async function refresh(){
 function control(action:string){perform(async()=>{await post('control',action);await refresh()})}
 watch(editing,()=>refresh())
 const appInfo=ref<any>({}),choosing=ref(false),updateError=ref(''),dismissed=ref(false)
+const requesting=ref(false)
+const checking=computed(()=>requesting.value||appInfo.value.checking)
+const updateText=computed(()=>{
+ const v=appInfo.value
+ if(checking.value)return '正在检查更新…'
+ if(v.offline&&!v.busy)return '离线模式下无法检查更新'
+ if(v.busy&&v.percent!=null)return '正在下载 '+v.percent+'%'
+ if(v.version&&!v.busy)return '发现新版本 D'+v.version
+ if(v.message==='已是最新公开版 '+buildLabel)return '已是最新版本'
+ return v.message||''
+})
+async function checkUpdate(){
+ if(requesting.value||appInfo.value.busy)return
+ requesting.value=true
+ dismissed.value=false
+ updateError.value=''
+ try{await versionStatus('check')}finally{requesting.value=false}
+}
 async function versionStatus(action='status',extra={}){
  if(appInfo.value.restarting)return
  try{appInfo.value=await post('upgrade',{action,...extra})}
@@ -190,10 +208,19 @@ function files(id:string){const f=document.getElementById(id) as HTMLInputElemen
 <button v-if="data.active" @click="perform(previewBattle)">预览赛后弹窗</button>
 </div>
 </section>
-<section v-if="data.active"><h2>收藏、标签与备注</h2><p>换电脑或重建回放库前，保存一份个人整理记录。恢复时仅更新库里能匹配的对局，回放文件需要单独备份。</p><input id="marks" type="file" hidden accept=".json" @change="restoreMarks(($event.target as HTMLInputElement).files![0])"><div class="actions"><button @click="exportMarks">备份个人记录</button><button @click="files('marks')">从备份恢复</button></div></section><section><h2>托盘与退出</h2><p>关闭浏览器后，本机服务仍在运行。双击任务栏右下角的托盘图标可重新打开，右键选择「退出本地服务」可结束应用。</p>
+<section v-if="data.active"><h2>收藏、标签与备注</h2><p>换电脑或重建回放库前，保存一份个人整理记录。恢复时仅更新库里能匹配的对局，回放文件需要单独备份。</p><input id="marks" type="file" hidden accept=".json" @change="restoreMarks(($event.target as HTMLInputElement).files![0])"><div class="actions"><button @click="exportMarks">备份个人记录</button><button @click="files('marks')">从备份恢复</button></div></section>
+<section v-if="data.saved" class="updates">
+<div class="checkLine"><h2>程序更新 <b>{{buildLabel}}</b></h2>
+<button :disabled="checking||choosing||appInfo.busy||appInfo.offline" @click="checkUpdate">检查更新</button></div>
+<div class="checkLine" v-if="updateText" role="status">
+<span :class="{checkFailed:appInfo.failed&&!checking}">{{updateText}}</span>
+<button class="primary" v-if="appInfo.version&&!checking&&!appInfo.busy" :disabled="choosing" @click="switchTo('download')">查看更新</button></div>
+<progress v-if="appInfo.busy&&appInfo.percent!=null" :value="appInfo.percent" max="100" aria-label="下载进度"></progress>
 <details v-if="data.saved" class="localInstall"><summary>离线安装</summary><div class="actions">
 <button :disabled="choosing||appInfo.busy" @click="switchTo('zip')">选择 ZIP 更新包</button>
 <button :disabled="choosing||appInfo.busy" @click="switchTo('local')">选择已解压目录</button></div></details>
+</section>
+<section><h2>托盘与退出</h2><p>关闭浏览器后，本机服务仍在运行。双击任务栏右下角的托盘图标可重新打开，右键选择「退出本地服务」可结束应用。</p>
 <div class="actions"><button v-if="!data.active" @click="save(true)">暂时跳过</button><button v-if="problem" @click="perform(preview)">重试</button><button class="primary" :disabled="!!invalid" @click="save()">{{busy?'处理中…':draft.source&&draft.mode!=='off'?'保存并启用备份':'保存并进入回放库'}}</button></div></section>
 </div></fieldset>
 <LibraryView v-if="lib" v-show="!editing" :lib="lib" :post="post" :pref="draft" @settings="edit" @refresh="refresh" @control="control"/>
@@ -217,9 +244,9 @@ function files(id:string){const f=document.getElementById(id) as HTMLInputElemen
 <button class="primary" :disabled="appInfo.gameBusy||appInfo.busy||submitting" @click="applySelected">{{isLibrary?'沿用并重启':'安装并重启'}}</button></div>
 </template></dialog>
 <div v-if="updateError&&!selection" role="alert" class="versionToast" @click="updateError=''">{{updateError}}　关闭</div>
-<div v-if="appInfo.busy&&!appInfo.restarting&&!review?.open&&!appInfo.message?.includes('检查程序版本')" class="versionToast" role="status">{{appInfo.message}}</div>
+<div v-if="appInfo.busy&&!appInfo.restarting&&!review?.open&&!appInfo.checking&&!(editing&&data?.saved)" class="versionToast" role="status">{{appInfo.message}}</div>
 <div v-if="appInfo.restarting" class="versionToast">{{appInfo.message}}</div>
-<div v-else-if="!dismissed&&!appInfo.busy&&!selection&&!updateError&&appInfo.failed" class="versionToast" role="alert">{{appInfo.message}}<button @click="dismissed=true">关闭</button></div>
+<div v-else-if="!(editing&&data?.saved)&&!dismissed&&!appInfo.busy&&!selection&&!updateError&&appInfo.failed" class="versionToast" role="alert">{{appInfo.message}}<button @click="dismissed=true">关闭</button></div>
 <div v-else-if="!editing&&!dismissed&&!selection&&!updateError&&!appInfo.busy&&appInfo.version" class="versionToast" >可更新至 D{{appInfo.version}}<button @click="switchTo('download')">查看更新</button><button @click="dismissed=true">稍后</button></div>
 </main><main v-else><p>{{problem||'正在读取本机设置…'}}</p><button v-if="problem" @click="load">重试</button></main>
 </template>
@@ -238,6 +265,7 @@ function files(id:string){const f=document.getElementById(id) as HTMLInputElemen
 .previous b{margin-left:8px;color:#6ee4cb}
 
 .updates,.inherit,.versionToast{display:flex;gap:20px;align-items:center;justify-content:space-between;border:1px solid #264652;border-radius:10px;background:#102731;padding:16px 20px;margin:16px 0;color:#d7ecf3}
+.updates .checkLine{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.checkLine h2{margin:0}.checkLine span{font-size:14px;color:#b7d6dc}.checkLine .checkFailed{color:#ffc087}.updates progress{width:100%;height:6px;accent-color:#64dac8}
 .localInstall summary{cursor:pointer;color:#9fbcc8}.localInstall .actions{justify-content:flex-start}.updates{align-items:flex-start}.updates>div{flex:1;min-width:0;overflow-wrap:anywhere}.updates h2{display:flex;gap:12px;align-items:center}.updates b{font-size:13px;color:#64dac8}.updates .actions{justify-content:flex-start;flex-wrap:wrap}.notes{white-space:pre-line;max-height:180px;overflow:auto}.versionToast{position:fixed;bottom:10px;right:24px;z-index:1000;box-shadow:0 8px 30px #0007}
 </style>
 
