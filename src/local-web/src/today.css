@@ -102,7 +102,7 @@ td b{font-weight:500}.identity{display:inline-flex;align-items:center;gap:6px;fo
 #recent td:nth-child(3){overflow:hidden;text-overflow:ellipsis}
 #recent th:nth-child(4){width:64px}
 #recent th:nth-child(5){width:70px}
-#recent th:last-child{width:170px;text-align:center}
+#recent th:last-child{width:202px;text-align:center}
 .lower :deep(.identity){max-width:100%;vertical-align:middle}
 .lower :deep(.identity img),.lower :deep(.tier){flex-shrink:0}
 .matchActions{display:flex;gap:4px;justify-content:center}

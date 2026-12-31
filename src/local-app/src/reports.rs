@@ -216,6 +216,13 @@ fn request(app: &Shared, body: &V) -> Result<V> {
         "记录不存在"
     );
     match act {
+        "playGame" => {
+            let (path, f) = file(&c, hash)?;
+            let mut bytes = Vec::new();
+            f.take(4194316).read_to_end(&mut bytes)?;
+            let header = replay_lite::header(&bytes)?;
+            crate::playback::launch(&app.root, &path, header["build"].as_u64())?;
+        }
         "previewBattle" => {
             let options = if let Some(o) = body.get("popup") {
                 serde_json::from_value(o.clone())?

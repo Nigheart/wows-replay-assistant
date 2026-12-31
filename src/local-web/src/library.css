@@ -102,7 +102,8 @@ td:nth-child(2) small{font-size:11.5px;font-variant-numeric:tabular-nums}
 
 .work table th,.work table td{text-align:center;padding-inline:4px;vertical-align:middle}
 .work table td .phase,.work table td .outcome{justify-content:center}
-.work th.crew{width:6.6%}.work th.ops{width:8%}
+.work th.crew{width:6.6%}.work th.ops{width:96px}.work td.ops{white-space:nowrap;padding-inline:2px}.work .ops button{display:inline-flex;width:25px;padding:0;justify-content:center;vertical-align:middle}
+.detailActions .gameWatch{grid-column:1/-1}
 .work td.crew{font-size:12px;white-space:nowrap}
 .work td small{text-align:center}
 .work table td:first-child{white-space:nowrap}
@@ -139,7 +140,7 @@ td:nth-child(2) small{font-size:11.5px;font-variant-numeric:tabular-nums}
 .work .logo small span{margin-left:3px;letter-spacing:.4px;color:#6ad9c9;font-variant-numeric:tabular-nums}
 @media(max-width:1400px){.work .logo{gap:5px}.work .logo b{font-size:15px}.work .logo img{width:28px;height:28px}}
 
-.detail .terrain.final{height:clamp(180px,30vh,340px);background:#092844}
-.terrain.final>img{object-fit:contain}
-.terrain.final>div{background:linear-gradient(transparent 82%,#071a27ee);padding:6px 9px}
+
+
+
 .terrain .frameOverlay,.chartGrid .frameOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

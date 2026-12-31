@@ -4,6 +4,7 @@ mod desktop;
 mod exchange;
 mod library;
 mod packages;
+mod playback;
 mod popup;
 mod portable;
 mod preview;

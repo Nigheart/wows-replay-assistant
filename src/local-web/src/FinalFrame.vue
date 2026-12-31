@@ -5,7 +5,7 @@ defineProps<{frame:Frame,large?:boolean}>()
 </script>
 
 <template>
-<svg :viewBox="large?'-30 -30 1040 1040':'0 0 1000 1000'" class="frameOverlay" role="img" aria-label="本舰航迹与击沉敌舰">
+<svg :preserveAspectRatio="large?'xMidYMid meet':'xMidYMid slice'" :viewBox="large?'-30 -30 1040 1040':'0 0 1000 1000'" class="frameOverlay" role="img" aria-label="本舰航迹与击沉敌舰">
   <g v-for="(path,i) in frame.paths" :key="i" fill="none" stroke-linecap="round" stroke-linejoin="round">
     <polyline :points="path.join(' ')" stroke="#03181e" :stroke-width="large?9:16"/>
     <polyline :points="path.join(' ')" stroke="#5ef8da" :stroke-width="large?5:9"/>

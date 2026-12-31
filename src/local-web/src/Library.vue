@@ -3,7 +3,7 @@ import {replaySearch} from './replaySearch'
 import FinalFrame,{type Frame} from './FinalFrame.vue'
 import {productName,buildLabel} from './product'
 import {nextTick,ref,computed,watch,onMounted,onUnmounted} from 'vue'
-import {CalendarDays,Maximize2,Star,FolderClosed,CheckCircle2,Users,User,ChartColumnIncreasing,Play,HardDrive,ListChecks,Search,RefreshCw,ChevronRight,X,ChevronLeft,Download,FolderOpen,Pause,Trash2,Clock,RotateCcw,SlidersHorizontal,Columns3,Timer,ChevronDown,ChevronsUp,ChevronsDown,Minus,Zap,ArrowDown,ArrowUp,Ellipsis,CircleAlert,MapPin,Database,Tag,Plus,CirclePlay,ListFilter,FileText,ShieldCheck} from 'lucide-vue-next'
+import {Gamepad2,CalendarDays,Maximize2,Star,FolderClosed,CheckCircle2,Users,User,ChartColumnIncreasing,Play,HardDrive,ListChecks,Search,RefreshCw,ChevronRight,X,ChevronLeft,Download,FolderOpen,Pause,Trash2,Clock,RotateCcw,SlidersHorizontal,Columns3,Timer,ChevronDown,ChevronsUp,ChevronsDown,Minus,Zap,ArrowDown,ArrowUp,Ellipsis,CircleAlert,MapPin,Database,Tag,Plus,CirclePlay,ListFilter,FileText,ShieldCheck} from 'lucide-vue-next'
 import {versionUnavailable,party,catalog,classes,nations,tier,num,clock,flag,hull,typeIcon,terrain,icon,modes} from './game'
 import Today from './Today.vue'
 import DataPage from './DataPage.vue'
@@ -89,6 +89,21 @@ const versions=computed(()=>{
  return [...groups.values()].sort((a,b)=>b.id-a.id)
 })
 const packs=computed(()=>props.lib.packages)
+const launching=ref('')
+function canWatch(r:any){
+ return !launching.value && !!packs.value.playbackBuild && packs.value.playbackBuild===r.info.build
+}
+function gameHint(r:any){
+ if(launching.value)return '游戏正在启动'
+ if(!packs.value.playbackBuild)return '未找到游戏，请选择游戏安装目录下的 replays 文件夹'
+ return canWatch(r)?'在游戏中观看':'仅支持在游戏中观看当前版本的回放'
+}
+async function watchGame(r:any){
+ if(!canWatch(r))return
+ launching.value=r.hash
+ if(await act('playGame',r))setTimeout(()=>{launching.value=''},4000)
+ else launching.value=''
+}
 function pack(kind:string,id=0){
  if(kind==='remove'&&!confirm('删除 '+(packs.value.installed.find((p:any)=>p.build===id)?.version||id)+' 的独立数据包？库中有 '+rows.value.filter(r=>r.info.build===id).length+' 场关联回放。原档和已有复盘会保留。'))return
  act('packages',null,{kind,build:id})
@@ -286,6 +301,7 @@ onUnmounted(()=>window.removeEventListener('hashchange',followLink))
     <button :title="r.fav?'取消收藏':'收藏'" :aria-pressed="r.fav" @click="save(r,!r.fav)"><Star :fill="r.fav?'currentColor':'none'"/></button>
     <button :title="r.info.state==='战报可用'?'快速战报':r.info.state" :disabled="r.info.state!=='战报可用'" @click="openDaily(r)"><ChartColumnIncreasing/></button>
     <button title="导出回放原档" :disabled="exporting" @click="download(r)"><Download/></button>
+    <button class="gameWatch" :title="gameHint(r)" aria-label="在游戏中观看" :disabled="!canWatch(r)" @click.stop="watchGame(r)"><Gamepad2/></button>
     <button v-if="r.ready" class="replay" title="查看复盘" @click="playing=r.hash"><Play fill="currentColor"/>复盘</button>
     <button v-else-if="active(r)" class="progressAction" :title="r.task+'，查看任务'" @click="tab=1"><Clock/>{{downloadPercent(r)!=null?downloadPercent(r)+'%':r.task==='等待数据包'?'等数据包':r.task.replace('解析中','')||'解析中'}}</button>
     <button v-else :title="blocked(r)||r.task||'完整解析'" :disabled="!!blocked(r)" @click="queue(r)"><Zap/>{{blocked(r)?'不可用':r.task?'重试':'解析'}}</button>
@@ -338,7 +354,7 @@ onUnmounted(()=>window.removeEventListener('hashchange',followLink))
 <td v-if="shown('基础经验')" class="xp"><b>{{num(r.info.xp)}}</b><small v-if="r.info.rank" :class="{gold:r.info.rank<=3}"><img :src="icon('icon_stat_achievement')" alt="">第 {{r.info.rank}} 名</small></td>
 <td v-if="shown('解析状态')" :title="(!r.ready&&blocked(r))||r.task||r.info.reason||r.info.state"><span v-if="!r.ready&&blocked(r)" class="phase" style="white-space:normal;margin-inline:-3px;text-wrap:balance">{{blocked(r)}}</span><span v-else class="phase" :class="{mint:r.ready,bad:state(r)==='解析失败'}"><component :is="r.ready?CheckCircle2:state(r)==='解析失败'?CircleAlert:Clock"/>{{state(r)}}</span></td>
 <td class="ops"><button title="快速战报" :disabled="r.info.state!=='战报可用'" @click.stop="act('detail',r)"><ChartColumnIncreasing/></button>
-<button v-if="r.ready" title="查看复盘" class="play" @click.stop="playing=r.hash"><Play fill="currentColor"/></button><button v-else :disabled="!!blocked(r)" :title="blocked(r)|| (active(r)?'查看任务':'完整解析')" @click.stop="active(r)?tab=1:queue(r)"><component :is="active(r)?Clock:Zap"/></button></td></tr></tbody></table>
+<button v-if="r.ready" title="查看复盘" class="play" @click.stop="playing=r.hash"><Play fill="currentColor"/></button><button v-else :disabled="!!blocked(r)" :title="blocked(r)|| (active(r)?'查看任务':'完整解析')" @click.stop="active(r)?tab=1:queue(r)"><component :is="active(r)?Clock:Zap"/></button><button class="gameWatch" :title="gameHint(r)" aria-label="在游戏中观看" :disabled="!canWatch(r)" @click.stop="watchGame(r)"><Gamepad2/></button></td></tr></tbody></table>
 <div class="empty" v-if="!list.length"><h2>{{daily&&!counts[5]?'今天还没有战斗':rows.length?'没有匹配的对局':'这里还没有回放'}}</h2><p>{{daily&&!counts[5]?'按本地开战时间统计，新回放会自动出现在这里。':rows.length?'试试其他筛选条件。':'选择游戏的回放目录，或将回放文件拖到这里。'}}</p><button @click="rows.length?go():files('replays')">{{rows.length?'显示全部回放':'选择回放文件'}}</button></div>
 </div>
 <div class="paging bar"><small>{{list.length?page*size+1:0}}–{{Math.min((page+1)*size,list.length)}} / 共 {{list.length}} 场</small><div class="bar"><button :disabled="!page" @click="page--"><ChevronLeft/></button><button v-for="i in numbers" :key="i" :class="{chosen:page===i}" @click="page=i">{{i+1}}</button><button :disabled="page+1>=pages" @click="page++"><ChevronRight/></button></div><small>每页 25 场</small></div>
@@ -351,7 +367,7 @@ onUnmounted(()=>window.removeEventListener('hashchange',followLink))
 <div v-if="menu" class="popover cols"><button @click="act('retry',current)">重新生成摘要</button><button v-if="current.ready" :disabled="!!active(current)||!!blocked(current)" @click="queue(current)">重新解析</button>
 <button :disabled="exporting" @click="download(current)">导出原档</button><button @click="remove([current])">{{trash?'还原回放':'移到回收站'}}</button></div>
 <small v-if="details.ship"><span class="grade">{{tier(details.ship.tier)}}</span>　{{nations[details.ship.nation]}}　{{classes[details.ship.kind]}}</small>
-<div class="terrain" :class="{final:frame}"><img v-if="terrain(details)" :key="terrain(details)" :src="terrain(details)" alt="" @load="loadedMap=terrain(details)" @error="loadedMap='';($event.target as HTMLImageElement).hidden=true"><FinalFrame v-if="frame" :frame="frame"/><div><b><MapPin/> {{details.map||'地图未知'}}</b><span>{{details.mode}}</span></div>
+<div class="terrain"><img v-if="terrain(details)" :key="terrain(details)" :src="terrain(details)" alt="" @load="loadedMap=terrain(details)" @error="loadedMap='';($event.target as HTMLImageElement).hidden=true"><FinalFrame v-if="frame" :frame="frame"/><div><b><MapPin/> {{details.map||'地图未知'}}</b><span>{{details.mode}}</span></div>
 <button v-if="loadedMap&&loadedMap===terrain(details)" class="openChart" @click="openChart" title="查看完整海图" aria-label="查看完整海图"><Maximize2/></button></div>
 <div class="bar summary"><b :class="details.result">{{details.result||'暂无结算'}}</b><small class="push">{{details.stamp?.slice(0,16)}}</small></div>
 <p v-if="details.dmg==null&&details.xp==null&&!details.reason">暂无结算数据，可在下方添加标签和备注。</p><div v-else-if="details.dmg!=null||details.xp!=null" class="scores"><div v-for="[label,n] in [['造成伤害',num(details.dmg)],['击沉',num(details.kills)],['基础经验',num(details.xp)],['队内排名',details.rank?details.rank+' / '+details.teamSize:'—']]" :key="label"><small>{{label}}</small><strong>{{n}}</strong></div></div>
@@ -368,7 +384,8 @@ onUnmounted(()=>window.removeEventListener('hashchange',followLink))
 </div>
 <div class="detailActions"><button :disabled="details.state!=='战报可用'" @click="act('detail',current)"><FileText/>查看战报</button>
 <button class="primary" v-if="current.ready" @click="playing=hash"><CirclePlay/>战术复盘</button>
-<button v-else-if="blocked(current)" disabled>{{blocked(current)}}</button><button v-else class="primary" @click="active(current)?tab=1:queue(current)"><Zap/>{{active(current)?'查看任务':'完整解析'}}</button></div></aside>
+<button v-else-if="blocked(current)" disabled>{{blocked(current)}}</button><button v-else class="primary" @click="active(current)?tab=1:queue(current)"><Zap/>{{active(current)?'查看任务':'完整解析'}}</button>
+<button class="gameWatch" :title="gameHint(current)" :disabled="!canWatch(current)" @click="watchGame(current)"><Gamepad2/>{{launching===current.hash?'正在启动游戏…':'在游戏中观看'}}</button></div></aside>
 </div>
 <div class="foot bar"><ShieldCheck/>{{pref.mode==='off'?'自动备份已关闭':'自动备份已开启'}}<span v-if="lib.progress.scanning||lib.progress.waiting">已处理 {{lib.progress.done}} / {{lib.progress.total}}　等待稳定 {{lib.progress.waiting}}</span><span v-if="pref.source&&!lib.progress.scanning">{{details?.version?'游戏版本 '+details.version:''}}</span><span class="push">{{exporting?'正在准备导出…':'↑ ↓ 切换对局　双击查看战报'}}</span></div>
 </template>

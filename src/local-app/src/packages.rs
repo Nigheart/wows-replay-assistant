@@ -352,7 +352,7 @@ pub fn status(app: &App) -> Value {
         }
     }
     let progress = app.packs.progress.lock().unwrap().clone();
-    json!({"missing":MISSING_CONSTANTS,"listed":*app.packs.listed.lock().unwrap(),"game":game,"progress":progress,"installed":installed,"latest":*app.packs.latest.lock().unwrap(),"busy":app.packs.running.load(SeqCst),"message":*app.packs.message.lock().unwrap(),"offline":std::env::var_os("WBR_OFFLINE").is_some()})
+    json!({"playbackBuild":crate::playback::installed(&app.root).map(|g| g.build),"missing":MISSING_CONSTANTS,"listed":*app.packs.listed.lock().unwrap(),"game":game,"progress":progress,"installed":installed,"latest":*app.packs.latest.lock().unwrap(),"busy":app.packs.running.load(SeqCst),"message":*app.packs.message.lock().unwrap(),"offline":std::env::var_os("WBR_OFFLINE").is_some()})
 }
 pub fn start(app: Shared, build: u64, kind: &str) -> Result<()> {
     ensure!(!app.packs.running.swap(true, SeqCst), "已有版本任务在运行");
