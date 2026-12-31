@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {replaySearch} from './replaySearch'
 import FinalFrame,{type Frame} from './FinalFrame.vue'
 import {productName,buildLabel} from './product'
 import {nextTick,ref,computed,watch,onMounted,onUnmounted} from 'vue'
@@ -40,10 +41,11 @@ async function upload(items:FileList|null){
 }
 const val=(r:any,k:string)=>String(({舰种:classes[r.info.ship?.kind],等级:r.info.ship?.tier,版本:r.info.version,组队:party(r.info.party),胜负:r.info.result,模式:r.info.mode,状态:r.ready?'复盘可用':r.info.state} as any)[k]??'')
 const lists=computed(()=>['胜负','组队','舰种','等级','模式','版本','状态'].map(k=>({k,items:[...new Set(rows.value.map(r=>val(r,k)).filter(Boolean))].sort(k==='版本'?(a,b)=>b.localeCompare(a,'en',{numeric:true}):undefined)})))
+const matches=computed(()=>replaySearch(q.value,catalog.value.ships))
 const list=computed(()=>rows.value.filter(r=>{
  const a=r.info,t=a.stamp?.slice(0,10)
  return (inScope(r,scope.value)&&(!tag.value||tagsOf(r).includes(tag.value)))&&(!start.value||t>=start.value)&&(!end.value||t<=end.value)&&Object.entries(filter.value).every(([k,v])=>!v||val(r,k)===v)&&
- [r.name,r.note,r.tags,a.owner,a.map,a.ship?.name,a.ship?.nation,nations[a.ship?.nation],a.mates?.join(' '),a.build].join(' ').toLowerCase().includes(q.value.trim().toLowerCase())
+ (!q.value.trim()||matches.value(a.ship,[r.name,r.note,r.tags,a.owner,a.map,a.ship?.nation,nations[a.ship?.nation],classes[a.ship?.kind],a.mode,...(a.mates||[]),a.build,a.version]))
 }).sort((a,b)=>(ascending.value?-1:1)*(order.value==='时间'?String(b.info.stamp??'').localeCompare(a.info.stamp??''):(b.info[order.value]??-1)-(a.info[order.value]??-1))))
 watch(list,items=>{page.value=Math.min(page.value,Math.max(0,Math.ceil(items.length/25)-1))})
 const size=25,visible=computed(()=>list.value.slice(page.value*size,(page.value+1)*size))
@@ -307,7 +309,7 @@ onUnmounted(()=>window.removeEventListener('hashchange',followLink))
 <div class="split" :class="{opened:current}">
 <div class="center">
 <div class="tools bar">
-<label><Search/><input v-model="q" placeholder="搜索舰船、地图、玩家、备注…"></label>
+<label><Search/><input type="search" v-model="q" aria-label="搜索回放" placeholder="舰名、别称、地图、玩家…" title="支持中英文舰名、别称和备注，可用空格组合搜索，如 让巴尔 排位战" @keydown.esc="q=''"></label>
 <select v-for="k in mainFilters" :key="k" v-model="filter[k]" :aria-label="k"><option :value="undefined">全部{{k==='胜负'?'结果':k}}</option><option v-for="v in lists.find(s=>s.k===k)?.items" :key="v">{{v}}</option></select>
 <button :class="{chosen:more||filtersOn}" @click.stop="more=!more;columns=false"><SlidersHorizontal/>更多筛选</button>
 <button class="ghost" @click="reset" title="重置" aria-label="重置"><RotateCcw/></button>

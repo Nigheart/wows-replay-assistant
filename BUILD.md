@@ -26,3 +26,12 @@ python -X utf8 src/validation/portable.py
 ~~~powershell
 cargo run --release --locked -p replay-lite --example check -- "sample.wowsreplay"
 ~~~
+
+## 双源发布
+
+每个交付批次使用递增构建号和唯一标签。维护者执行以下流程，源码 CI 不持有发布密钥。
+
+1. 按上文构建，运行 node src/validation/search.mjs 及相关测试，核验素材、发布清单及 ZIP 内各文件。提交并推送 main，核对远端提交号，等待该提交的 Windows x64 工作流成功。
+2. 在该提交上建立 GitHub Release 草稿，沿用 Beta 预发布渠道。上传 WBR-Local-D数字.zip，确认大小和 SHA-256 后公开，验证实际下载。
+3. 在授权发布机使用镜像同步工具调用 src/validation/sign-mirror.ps1。校验 GitHub 发布信息后签发清单，先上传同一 ZIP，再原子切换 latest.json。保留上一份有效清单和旧包。签名清单有效期为 120 天，过期前需要续签。
+4. 运行 python -X utf8 src/validation/dual-source.py 验证断开、超时、慢速切换和签名校验。核对两端版本、大小和摘要。任一来源失败须补齐或回退并如实记录，禁止用不同内容覆盖已发布构建。

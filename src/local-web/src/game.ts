@@ -1,5 +1,5 @@
 import {ref} from 'vue'
-export const catalog=ref<{maps:Record<string,string>,badges:Record<string,string>}>({maps:{},badges:{}})
+export const catalog=ref<{maps:Record<string,string>,ships?:Record<string,string[]>,badges:Record<string,string>}>({maps:{},badges:{}})
 export const nations:Record<string,string>={Japan:'日本',USA:'美国',Russia:'苏联',Germany:'德国',Italy:'意大利',France:'法国',United_Kingdom:'英国',Spain:'西班牙',Europe:'欧洲',Pan_Asia:'泛亚',Commonwealth:'英联邦',Netherlands:'荷兰',Pan_America:'泛美',Events:'活动'}
 export const classes:Record<string,string>={Cruiser:'巡洋舰',Battleship:'战列舰',Destroyer:'驱逐舰',AirCarrier:'航空母舰',Submarine:'潜艇',Auxiliary:'辅助舰'}
 export const modes:Record<string,string>={'随机战':'RandomBattle','联合作战':'CooperativeBattle','排位战':'RankedBattle','军团战':'ClanBattle','对决':'BrawlBattle'}

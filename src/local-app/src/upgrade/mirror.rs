@@ -193,8 +193,8 @@ mod tests {
         let mut bad: Value = serde_json::from_slice(&data)?;
         bad["payload"] = json!("{}");
         assert!(verified(&serde_json::to_vec(&bad)?).is_err());
-        let r = release_for(REPO, &doc, 29)?;
-        assert_eq!(r["version"], 31);
+        let r = release_for(REPO, &doc, VERSION - 1)?;
+        assert_eq!(r["version"], VERSION);
         let mut mismatch = r.clone();
         mismatch["digest"] = json!("0".repeat(64));
         assert!(package(&mismatch, &format!("{primary}/offline")).is_err());

@@ -536,7 +536,34 @@ pub fn catalog() -> V {
             badges.insert(name.to_owned(), item[0].clone());
         }
     }
-    json!({"maps":maps,"badges":badges})
+    // 只在载入目录时发送一次检索词，旧战报不必重新解析。
+    let mut ships = serde_json::Map::new();
+    for item in db()[0]
+        .as_object()
+        .into_iter()
+        .flat_map(|rows| rows.values())
+    {
+        let Some(key) = item[1].as_str() else {
+            continue;
+        };
+        let mut labels = Vec::new();
+        for label in [item[6].as_str(), item[7].as_str()].into_iter().flatten() {
+            if !label.is_empty() && !labels.contains(&label) {
+                labels.push(label);
+            }
+        }
+        if item[3] == "Japan"
+            && let Some((_, roman)) = item[0].as_str().and_then(|s| s.split_once('_'))
+        {
+            labels.push(
+                roman
+                    .trim_start_matches("Black_")
+                    .trim_end_matches(|c: char| c.is_ascii_digit() || c == '_'),
+            );
+        }
+        ships.insert(key.to_owned(), json!(labels));
+    }
+    json!({"maps":maps,"badges":badges,"ships":ships})
 }
 
 #[test]
@@ -553,6 +580,19 @@ fn ship_damage_excludes_aa_and_duplicate_breakdowns() {
         breakdown(&json!([10072, 26076, 3765, 29841, 1500, 1500]), &keys),
         json!({"主炮":10072,"航空":1500})
     );
+}
+
+#[test]
+fn search_catalog() {
+    let ships = &catalog()["ships"];
+    for (id, names) in [
+        ("PJSD012", vec!["岛风", "島風", "Shimakaze"]),
+        ("PFSB518", vec!["让·巴尔", "Jean Bart"]),
+    ] {
+        for name in names {
+            assert!(ships[id].as_array().unwrap().contains(&json!(name)));
+        }
+    }
 }
 
 #[test]

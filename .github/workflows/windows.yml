@@ -25,6 +25,7 @@ jobs:
       - run: git -C third_party/wows-toolkit fetch --depth=1 https://github.com/landaire/wows-toolkit.git 6e1973e3c225f2e95859bb7d35968f87d1345466
       - run: git -C third_party/wows-toolkit -c core.longpaths=true checkout --detach 6e1973e3c225f2e95859bb7d35968f87d1345466
       - run: npm.cmd ci --prefix src/local-web
+      - run: node src/validation/search.mjs
       - run: npm.cmd run build --prefix src/local-web
       - run: python -X utf8 src/validation/prepare.py
       - run: cargo test --release --locked -p replay-lite -p wbr-local

@@ -1,7 +1,12 @@
 """仅在本机模拟 GitHub 断开及慢速。备用端使用真实签名镜像。"""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import os, subprocess, threading, time
+import json, os, subprocess, threading, time
+
+build = json.loads(Path("src/local-app/product.json").read_bytes())["build"]
+package = Path(f"dist/WBR-Local-D{build}.zip")
+if not package.is_file():
+    raise FileNotFoundError(package)
 
 class Primary(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -12,7 +17,7 @@ class Primary(BaseHTTPRequestHandler):
             time.sleep(12)
             return
         assert self.path == "/slow"
-        path = Path("dist/WBR-Local-D31.zip")
+        path = package
         self.send_response(200)
         self.send_header("Content-Length", str(path.stat().st_size))
         self.end_headers()
