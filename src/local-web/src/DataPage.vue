@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed} from 'vue'
+import {versionUnavailable} from './game'
 import {Database,HardDrive,Download,CheckCircle2,AlertCircle,FolderOpen,ShieldCheck,Trash2,RefreshCw} from 'lucide-vue-next'
 const props=defineProps<{audit:any,paused:boolean,packs:any,versions:{id:number,version:string,count:number}[]}>()
 const emit=defineEmits<{verify:[],pack:[kind:string,id?:number]}>()
@@ -12,7 +13,7 @@ const items=computed(()=>{
   const row=props.versions.find(v=>v.id===id)
   const local=props.packs.installed.find((p:any)=>p.build===id)
   const version=row?.version||local?.version||String(id)
-  const unavailable=props.packs.missing?.includes(id)?"上游缺字段表":props.packs.listed&&!props.packs.listed.includes(id)?"上游未收录":""
+  const unavailable=versionUnavailable(props.packs,id)
   return {unavailable,id,version,count:row?.count||0,local,game:props.packs.game.includes(id),old:parseInt(version,10)<12}
  }).sort((a,b)=>b.version.localeCompare(a.version,'en',{numeric:true})||b.id-a.id)
 })
@@ -48,7 +49,7 @@ const mb=(n:number)=>(n/1048576).toFixed(1)+' MB'
 <div v-if="task.total"><span>{{task.version}}　已校验 {{task.done}} / {{task.total}} 个资源</span><b>{{percent}}%</b></div>
 <progress max="100" :value="task.total?percent:undefined"></progress></div>
 </section>
-<section class="list"><div class="actionsRow"><div><h2>按游戏版本管理</h2><p>无需安装游戏即可下载。独立包来自 GitHub 的 landaire/wows-replay-data，游戏更新后仍可保留旧版。</p><p>已核对的 12.0 至 13.9 构建缺少字段表，13.10 起可尝试下载。以回放的具体构建号为准。</p></div></div>
+<section class="list"><div class="actionsRow"><div><h2>按游戏版本管理</h2><p>无需安装游戏即可下载。独立包来自 GitHub 的 landaire/wows-replay-data，游戏更新后仍可保留旧版。</p></div></div>
 <div class="version headings"><span>版本</span><span>关联回放</span><span>完整解析来源</span><span>独立包大小</span><span>操作</span></div>
 <div class="version" v-for="v in items" :key="v.id"><b :title="'构建号 '+v.id">{{v.version}}</b><span>{{v.count}} 场</span><span :class="v.old?'':v.local||v.game?'ok':'amber'">{{v.old?'版本过于久远':v.local?'独立数据包':v.game?'本机游戏':v.unavailable||'缺少数据'}}</span><span>{{v.local?.size!=null?mb(v.local.size):'—'}}</span>
 <div class="buttons"><template v-if="v.local"><button :disabled="packs.busy" @click="emit('pack','verify',v.id)"><ShieldCheck/>校验</button><button :disabled="packs.busy||packs.offline||!!v.unavailable" @click="emit('pack','download',v.id)">修复</button><button :disabled="packs.busy" @click="emit('pack','remove',v.id)" title="删除独立数据包"><Trash2/></button></template>

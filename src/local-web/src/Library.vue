@@ -4,7 +4,7 @@ import FinalFrame,{type Frame} from './FinalFrame.vue'
 import {productName,buildLabel} from './product'
 import {nextTick,ref,computed,watch,onMounted,onUnmounted} from 'vue'
 import {CalendarDays,Maximize2,Star,FolderClosed,CheckCircle2,Users,User,ChartColumnIncreasing,Play,HardDrive,ListChecks,Search,RefreshCw,ChevronRight,X,ChevronLeft,Download,FolderOpen,Pause,Trash2,Clock,RotateCcw,SlidersHorizontal,Columns3,Timer,ChevronDown,ChevronsUp,ChevronsDown,Minus,Zap,ArrowDown,ArrowUp,Ellipsis,CircleAlert,MapPin,Database,Tag,Plus,CirclePlay,ListFilter,FileText,ShieldCheck} from 'lucide-vue-next'
-import {party,catalog,classes,nations,tier,num,clock,flag,hull,typeIcon,terrain,icon,modes} from './game'
+import {versionUnavailable,party,catalog,classes,nations,tier,num,clock,flag,hull,typeIcon,terrain,icon,modes} from './game'
 import Today from './Today.vue'
 import DataPage from './DataPage.vue'
 import Report from './Report.vue'
@@ -114,7 +114,7 @@ const promptBox=ref<HTMLDialogElement>(),pending=ref<any[]>([]),batchFull=ref(fa
 function source(r:any){
  const id=r.info.build,p=packs.value
  const installed=p.installed.some((v:any)=>v.build===id),game=p.game.includes(id)
- const reason=!id?'未识别版本':p.missing?.includes(id)?'上游缺字段表':p.listed&&!p.listed.includes(id)?'上游未收录':p.offline?'离线缺包':''
+ const reason=!id?'未识别版本':versionUnavailable(p,id)||(p.offline?'离线缺包':'')
  return {installed,game,reason}
 }
 function blocked(r:any){
@@ -336,7 +336,7 @@ onUnmounted(()=>window.removeEventListener('hashchange',followLink))
 <td class="dmg"><b>{{num(r.info.dmg)}}</b><div class="damage" v-if="r.info.dmg!=null"><span :style="{width:r.info.dmg*100/maxDamage+'%'}"></span></div></td>
 <td v-if="shown('击沉')" class="kills" :class="{gold:r.info.kills>=3}"><img :src="icon('icon_stat_frag')" alt="">{{num(r.info.kills)}}</td>
 <td v-if="shown('基础经验')" class="xp"><b>{{num(r.info.xp)}}</b><small v-if="r.info.rank" :class="{gold:r.info.rank<=3}"><img :src="icon('icon_stat_achievement')" alt="">第 {{r.info.rank}} 名</small></td>
-<td v-if="shown('解析状态')" :title="r.task||r.info.reason||r.info.state"><span class="phase" :class="{mint:r.ready,bad:state(r)==='解析失败'}"><component :is="r.ready?CheckCircle2:state(r)==='解析失败'?CircleAlert:Clock"/>{{state(r)}}</span></td>
+<td v-if="shown('解析状态')" :title="(!r.ready&&blocked(r))||r.task||r.info.reason||r.info.state"><span v-if="!r.ready&&blocked(r)" class="phase" style="white-space:normal;margin-inline:-3px;text-wrap:balance">{{blocked(r)}}</span><span v-else class="phase" :class="{mint:r.ready,bad:state(r)==='解析失败'}"><component :is="r.ready?CheckCircle2:state(r)==='解析失败'?CircleAlert:Clock"/>{{state(r)}}</span></td>
 <td class="ops"><button title="快速战报" :disabled="r.info.state!=='战报可用'" @click.stop="act('detail',r)"><ChartColumnIncreasing/></button>
 <button v-if="r.ready" title="查看复盘" class="play" @click.stop="playing=r.hash"><Play fill="currentColor"/></button><button v-else :disabled="!!blocked(r)" :title="blocked(r)|| (active(r)?'查看任务':'完整解析')" @click.stop="active(r)?tab=1:queue(r)"><component :is="active(r)?Clock:Zap"/></button></td></tr></tbody></table>
 <div class="empty" v-if="!list.length"><h2>{{daily&&!counts[5]?'今天还没有战斗':rows.length?'没有匹配的对局':'这里还没有回放'}}</h2><p>{{daily&&!counts[5]?'按本地开战时间统计，新回放会自动出现在这里。':rows.length?'试试其他筛选条件。':'选择游戏的回放目录，或将回放文件拖到这里。'}}</p><button @click="rows.length?go():files('replays')">{{rows.length?'显示全部回放':'选择回放文件'}}</button></div>

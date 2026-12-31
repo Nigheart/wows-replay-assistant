@@ -10,6 +10,11 @@ export const icon=(file:string)=>'/game/stats/'+file+'.png'
 export const flag=(s:any)=>'/game/flags/flag_'+s.nation+'.png'
 export const hull=(s:any)=>'/game/ship-silhouettes/'+s.key+'.png'
 export const typeIcon=(s:any)=>'/game/roster-type-icons/'+s.kind.toLowerCase()+'.png'
+export function versionUnavailable(packs:{missing?:number[],listed?:number[]|null},id:number){
+ if(packs.missing?.includes(id))return '此版本无法解析'
+ return packs.listed&&!packs.listed.includes(id)?'上游未收录':''
+}
+
 export function terrain(info:any){
  const id=info.mapKey?.split('/').pop()||catalog.value.maps[info.map]
  return id&&/^[a-zA-Z0-9_-]+$/.test(id)?'/game/terrain/'+id+'.png':''
